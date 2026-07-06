@@ -14,6 +14,7 @@ unsafe_cancel_with_usr1 = []
 [dependencies]
 base64.workspace = true
 lix-doc.path = "../lix-doc"
+url.workspace=true
 regex.workspace = true
 rootcause.workspace=true
 rustyline.workspace = true
@@ -26,6 +27,7 @@ futures.workspace = true
 percent-encoding.workspace = true
 thiserror.workspace = true
 either.workspace = true
+urlencoding.workspace = true
 
 [dev-dependencies]
 temp_testdir.workspace = true

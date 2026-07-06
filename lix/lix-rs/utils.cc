@@ -63,6 +63,17 @@ namespace rust {
     return ::std::string(to_std_string_view(s));
 }
 
+::std::string_view std::ffi::to_std_string_view(const OsString & s)
+{
+    auto data = s.as_encoded_bytes();
+    return {nix::charptr_cast<const char *>(data.as_ptr()), data.len()};
+}
+
+::std::string std::ffi::to_std_string(const std::ffi::OsString & s)
+{
+    return ::std::string(to_std_string_view(::std::move(s)));
+}
+
 std::num::NonZeroU32 to_nonzero_unchecked(uint32_t value) noexcept
 {
     return std::num::NonZeroU32::new_unchecked(value);

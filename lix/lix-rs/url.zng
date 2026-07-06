@@ -1,0 +1,56 @@
+use ::std::option::Option as Option;
+use ::std::string::String as String;
+use ::std::ffi::OsStr as OsStr;
+use ::std::ffi::OsString as OsString;
+use ::std::result::Result as Result;
+use ::rootcause::Report as Report;
+
+mod ::url {
+	type Url {
+		#layout_conservative(size=88, align=8);
+		fn as_str(&self) -> &str;
+		fn authority(&self) -> &str;
+		fn domain(&self) -> Option<&str>;
+		fn fragment(&self) -> Option<&str>;
+		fn host_str(&self) -> Option<&str>;
+		fn path(&self) -> &str;
+		fn query(&self) -> Option<&str>;
+		fn query_map(&self) -> Result<::std::collections::hash_map::HashMap<OsString, Option<OsString>>, Report> use crate::url::UrlExt;
+		fn scheme(&self) -> &str;
+		fn base_str(&self) -> String use crate::url::UrlExt;
+		fn path_decoded(&self) -> OsString use crate::url::UrlExt;
+		fn fragment_decoded(&self) -> Option<OsString> use crate::url::UrlExt;
+	}
+}
+
+mod crate::url {
+	fn parse_url(&str) -> Result<::url::Url, Report>;
+
+	fn percent_decode(&str) -> OsString;
+	fn percent_encode(&OsStr) -> String;
+	fn decode_query(&str) -> Result<::std::collections::hash_map::HashMap<OsString, Option<OsString>>, Report>;
+
+}
+
+mod ::std::collections::hash_map {
+	type HashMap<OsString, Option<OsString>> {}
+	type Iter<OsString, Option<OsString>> {}
+}
+
+mod ::std::result {
+	type Result<::url::Url, Report> {
+		#layout_conservative(size = 88, align = 8);
+	}
+
+	type Result<::std::collections::hash_map::HashMap<String, String>, Report> {
+		#layout_conservative(size = 48, align = 8);
+	}
+
+	type Result<::std::collections::hash_map::HashMap<OsString, Option<OsString>>, Report> {
+		#layout_conservative(size = 48, align = 8);
+	}
+
+	type Result<::std::option::Option<OsString>, Report> {
+		#layout_conservative(size = 32, align = 8);
+	}
+}

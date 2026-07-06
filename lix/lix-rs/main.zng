@@ -17,5 +17,6 @@ merge "./rootcause.zng";
 merge "./std-common.zng";
 merge "./toml.zng";
 merge "./tuples.zng";
+merge "./url.zng";
 
 merge "./src/lib.zng";

@@ -30,6 +30,8 @@ mod ::std::io {
 }
 
 mod ::std::option {
+    use ::std::ffi::OsString as OsString;
+
     type<T> Option<T> {
         variant Some {
             field 0 (offset = auto, type = T);
@@ -61,6 +63,8 @@ mod ::std::option {
         #layout_conservative(size=24, align=8);
 
         fn clone(&self) -> Option<String>;
+        fn as_deref(&self) -> Option<&str>;
+        fn unwrap_or_default(self) -> String;
     }
     type Option<&String> {}
     type Option<&mut String> {}
@@ -70,6 +74,14 @@ mod ::std::option {
     }
     type Option<&u8> {}
     type Option<&mut u8> {}
+
+    type Option<::std::ffi::OsString> {
+        #layout_conservative(size = 24, align = 8);
+        fn clone(&self) -> Option<::std::ffi::OsString>;
+        fn as_deref(&self) -> Option<&::std::ffi::OsStr>;
+        fn unwrap_or_default(self) -> ::std::ffi::OsString;
+    }
+    type Option<&::std::ffi::OsStr> {}
 
     type Option<(String, String)> {
         #layout_conservative(size = 48, align = 8);
@@ -87,6 +99,13 @@ mod ::std::option {
         #layout_conservative(size = 48, align = 8);
     }
 
+    type Option<(OsString, Option<OsString>)> {
+        #layout_conservative(size = 48, align = 8);
+    }
+    type Option<crate::ffi::RefTuple2<OsString, Option<OsString>>> {
+        #layout_conservative(size = 48, align = 8);
+    }
+
     type Option<Option<String>> {
         #layout_conservative(size = 24, align = 8);
     }
@@ -96,6 +115,9 @@ mod ::std::option {
     }
     type Option<&PathBuf> {}
     type Option<&mut PathBuf> {}
+    type Option<Option<OsString>> {
+        #layout_conservative(size = 24, align = 8);
+    }
 }
 
 mod ::std::result {

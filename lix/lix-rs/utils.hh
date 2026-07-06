@@ -182,6 +182,8 @@ namespace std::string {
 namespace std::ffi {
 struct OsStr;
 struct OsString;
+::std::string_view to_std_string_view(const std::ffi::OsString & s);
+::std::string to_std_string(const std::ffi::OsString & s);
 }
 
 namespace std::num {

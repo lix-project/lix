@@ -3,6 +3,7 @@
 
 use ::std::option::Option as Option;
 use ::std::string::String as String;
+use ::std::ffi::OsString as OsString;
 
 type (String, u64) {
     #layout_conservative(size = 32, align = 8);
@@ -34,4 +35,17 @@ type (String, Option<String>) {
 }
 type crate::ffi::RefTuple2<String, Option<String>> {
     #layout_conservative(size = 48, align=8);
+}
+
+type (OsString, Option<OsString>) {
+    #layout_conservative(size = 48, align=8);
+
+    field 0 (offset = auto, type = OsString);
+    field 1 (offset = auto, type = Option<OsString>);
+}
+type crate::ffi::RefTuple2<OsString, Option<OsString>> {
+    #layout_conservative(size = 48, align=8);
+
+    field 0 (offset = auto, type = &OsString);
+    field 1 (offset = auto, type = &Option<OsString>);
 }

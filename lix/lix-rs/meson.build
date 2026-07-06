@@ -14,6 +14,7 @@ lix_rs_files += files(
   'src/repl.rs',
   'src/sqlite.rs',
   'src/toml.rs',
+  'src/url.rs',
   'src/users.rs',
   # keep-sorted end
 )

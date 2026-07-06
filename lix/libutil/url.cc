@@ -3,6 +3,8 @@
 #include "lix/libutil/split.hh"
 #include "lix/libutil/strings.hh"
 #include "regex.hh"
+#include "lix/lix-rs/utils.hh"
+#include "lix/lix-rs/main.gen.hh"
 
 namespace nix {
 
@@ -12,80 +14,66 @@ std::regex revRegex = regex::parse(revRegexS, std::regex::ECMAScript);
 std::regex flakeIdRegex = regex::parse(flakeIdRegexS, std::regex::ECMAScript);
 std::regex flakeShorthandRegex = regex::parse(flakeShorthandRegexS, std::regex::ECMAScript);
 
+static std::map<std::string, std::string> to_query_map(
+    rust::std::collections::hash_map::
+        HashMap<rust::std::ffi::OsString, rust::std::option::Option<rust::std::ffi::OsString>> && map
+)
+{
+    std::map<std::string, std::string> ret;
+    for (auto & pair : map.iter()) {
+        ret.emplace(
+            to_std_string(pair.f0),
+            to_std_string(
+                rust::Ref<rust::Option<rust::std::ffi::OsString>>(pair.f1).clone().unwrap_or_default()
+            )
+        );
+    }
+    return ret;
+}
+
 ParsedURL parseURL(const std::string & url)
 {
-    static std::regex uriRegex = regex::parse(
-        "((" + schemeRegex + "):"
-        + "(?:(?://(" + authorityRegex + ")(" + absPathRegex + "))|(/?" + pathRegex + ")))"
-        + "(?:\\?(" + queryRegex + "))?"
-        + "(?:#(" + fragmentRegex + "))?",
-        std::regex::ECMAScript);
-
-    std::smatch match;
-
-    if (std::regex_match(url, match, uriRegex)) {
-        auto & base = match[1];
-        std::string scheme = match[2];
-        auto authority = match[3].matched
-            ? std::optional<std::string>(match[3]) : std::nullopt;
-        std::string path = match[4].matched ? match[4] : match[5];
-        auto & query = match[6];
-        auto & fragment = match[7];
-
-        auto transportIsFile = parseUrlScheme(scheme).transport == "file";
-
-        if (authority && *authority != "" && transportIsFile)
-            throw BadURL("file:// URL '%s' has unexpected authority '%s'",
-                url, *authority);
-
-        if (transportIsFile && path.empty())
-            path = "/";
-
-        return ParsedURL{
-            .url = url,
-            .base = base,
-            .scheme = scheme,
-            .authority = authority,
-            .path = percentDecode(path),
-            .query = decodeQuery(query),
-            .fragment = percentDecode(std::string(fragment))
-        };
-    }
-
-    else
-        throw BadURL("'%s' is not a valid URL", url);
+    return match_result(
+        rust::lix::url::parse_url(rust::to_string(url)),
+        [&](auto rs_url) {
+            std::map<std::string, std::string> query = match_result(
+                rs_url.query_map(), to_query_map, [&](auto err) -> std::map<std::string, std::string> {
+                    throw BadURL(to_std_string(err.to_string()));
+                }
+            );
+            auto p_url = ParsedURL{
+                .url = url,
+                .base = to_std_string(rs_url.base_str()),
+                .scheme = to_std_string(rs_url.scheme()),
+                .authority = to_std_string(rs_url.authority()),
+                .path = rust::to_std_string(rs_url.path_decoded()),
+                .query = query,
+                .fragment = to_std_string(rs_url.fragment_decoded().unwrap_or_default()),
+            };
+            auto & auth = p_url.authority;
+            if (auth && auth != "" && parseUrlScheme(p_url.scheme).transport == "file") {
+                throw BadURL("file:// URL '%s' has unexpected authority '%s'", url, *auth);
+            }
+            return p_url;
+        },
+        [&](auto err) -> ParsedURL { throw BadURL(to_std_string(err.to_string())); }
+    );
 }
 
 std::string percentDecode(std::string_view in)
 {
-    std::string decoded;
-    for (size_t i = 0; i < in.size(); ) {
-        if (in[i] == '%') {
-            if (i + 2 >= in.size())
-                throw BadURL("invalid URI parameter '%s'", in);
-            try {
-                decoded += char8_t(std::stoul(std::string(in, i + 1, 2), 0, 16));
-                i += 3;
-            } catch (...) {
-                throw BadURL("invalid URI parameter '%s'", in);
-            }
-        } else
-            decoded += in[i++];
-    }
-    return decoded;
+    return rust::to_std_string(rust::lix::url::percent_decode(rust::to_string(in)));
 }
 
 std::map<std::string, std::string> decodeQuery(const std::string & query)
 {
-    std::map<std::string, std::string> result;
-
-    for (auto s : tokenizeString<Strings>(query, "&")) {
-        auto e = s.find('=');
-        if (e != std::string::npos)
-            result.emplace(percentDecode(s.substr(0, e)), percentDecode(std::string_view(s).substr(e + 1)));
-    }
-
-    return result;
+    return match_result(
+        rust::lix::url::decode_query(rust::to_string(query)),
+        to_query_map,
+        [&](auto err) -> std::map<std::string, std::string> {
+            throw BadURL("invalid query: %s", to_std_string(err.to_string()));
+        }
+    );
 }
 
 const static std::string allowedInQuery = ":@/?";
