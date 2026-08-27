@@ -265,6 +265,7 @@ mod machines;
 mod repl;
 pub mod sqlite;
 pub mod toml;
+mod users;
 
 #[cfg(test)]
 mod test {

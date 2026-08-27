@@ -4,6 +4,7 @@
 
 use ::std::string::String as String;
 use ::std::vec::Vec as Vec;
+use ::std::path::PathBuf as PathBuf;
 
 mod ::std::borrow {
     type Cow<str> {
@@ -58,6 +59,8 @@ mod ::std::option {
 
     type Option<String> {
         #layout_conservative(size=24, align=8);
+
+        fn clone(&self) -> Option<String>;
     }
     type Option<&String> {}
     type Option<&mut String> {}
@@ -68,15 +71,10 @@ mod ::std::option {
     type Option<&u8> {}
     type Option<&mut u8> {}
 
-    type Option<String> {
-        #layout_conservative(size = 24, align = 8);
-
-        fn clone(&self) -> Option<String>;
-    }
-
     type Option<(String, String)> {
         #layout_conservative(size = 48, align = 8);
     }
+
     type Option<crate::ffi::RefTuple2<String, String>> {
         #layout_conservative(size = 48, align = 8);
     }
@@ -84,6 +82,7 @@ mod ::std::option {
     type Option<(String, Option<String>)> {
         #layout_conservative(size = 48, align = 8);
     }
+
     type Option<crate::ffi::RefTuple2<String, Option<String>>> {
         #layout_conservative(size = 48, align = 8);
     }
@@ -91,6 +90,12 @@ mod ::std::option {
     type Option<Option<String>> {
         #layout_conservative(size = 24, align = 8);
     }
+
+    type Option<PathBuf> {
+        #layout_conservative(size = 24, align = 8);
+    }
+    type Option<&PathBuf> {}
+    type Option<&mut PathBuf> {}
 }
 
 mod ::std::result {
@@ -116,6 +121,14 @@ mod ::std::result {
     type Result<&str, ::rootcause::Report> {
         #layout_conservative(size = 16, align = 8);
     }
+
+    type Result<String, ::rootcause::Report> {
+        #layout_conservative(size = 24, align = 8);
+    }
+
+    type Result<PathBuf, ::rootcause::Report> {
+        #layout_conservative(size = 24, align = 8);
+    }
 }
 
 mod ::std::slice {
@@ -136,6 +149,9 @@ mod ::std::slice {
 
     type Iter<::std::string::String> {}
     type IterMut<::std::string::String> {}
+
+    type Iter<PathBuf> {}
+    type IterMut<PathBuf> {}
 }
 
 mod ::std::string {
@@ -175,6 +191,9 @@ mod ::std::vec {
 
     type Vec<String> {}
     type IntoIter<String> {}
+
+    type Vec<PathBuf> {}
+    type IntoIter<PathBuf> {}
 
     type Vec<u8> {}
     type IntoIter<u8> {}
@@ -275,6 +294,8 @@ mod ::std::path {
     fn push(&mut self, &Path);
     fn into_os_string(self) -> OsString;
   }
+
+  type [PathBuf] {}
 
   type Result<String, PathBuf> {
     #layout_conservative(size = 32, align = 8);

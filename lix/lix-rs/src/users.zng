@@ -1,0 +1,17 @@
+mod crate::users {
+  use ::std::result::Result as Result;
+  use ::std::path::PathBuf as PathBuf;
+  use ::std::vec::Vec as Vec;
+
+  type Result<Vec<PathBuf>, ::rootcause::Report> {
+    #layout_conservative(size = 24, align = 8);
+  }
+
+  fn get_home() -> Result<PathBuf, ::rootcause::Report>;
+  fn get_cache_dir() -> Result<PathBuf, ::rootcause::Report>;
+  fn get_config_dir() -> Result<PathBuf, ::rootcause::Report>;
+  fn get_config_dirs() -> Result<Vec<PathBuf>, ::rootcause::Report>;
+  fn get_data_dir() -> Result<PathBuf, ::rootcause::Report>;
+  fn get_state_dir() -> Result<PathBuf, ::rootcause::Report>;
+  fn create_nix_state_dir() -> Result<PathBuf, ::rootcause::Report>;
+}

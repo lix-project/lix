@@ -1,133 +1,64 @@
-#include "c-calls.hh"
-#include "lix/libutil/environment-variables.hh"
-#include "lix/libutil/file-system.hh"
-#include "lix/libutil/logging.hh"
-#include "lix/libutil/strings.hh"
+#include "lix/lix-rs/utils.hh"
+#include "lix/libutil/types.hh"
+#include "lix/lix-rs/main.gen.hh"
 
+#include <optional>
 #include <pwd.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 namespace nix {
 
-static std::optional<Path> tryGetHomeOf(uid_t userId)
-{
-    std::vector<char> buf(16384);
-    struct passwd pwbuf;
-    struct passwd * pw;
-    if (getpwuid_r(userId, &pwbuf, buf.data(), buf.size(), &pw) != 0 || !pw || !pw->pw_dir || !pw->pw_dir[0])
-    {
-        return std::nullopt;
-    }
-    return pw->pw_dir;
-}
-
 std::optional<Path> tryGetHome()
 {
-    static std::optional<Path> homeDir = []() {
-        std::optional<std::string> unownedUserHomeDir = {};
-        auto homeDir = getEnv("HOME");
-        if (homeDir) {
-            // Only use `$HOME` if it exists and is owned by the current user.
-            struct stat st;
-            int result = sys::stat(*homeDir, &st);
-            if (result != 0) {
-                if (errno != ENOENT) {
-                    printTaggedWarning(
-                        "couldn't stat $HOME ('%s') for reason other than not existing ('%d'), "
-                        "falling back to the one defined in the 'passwd' file",
-                        *homeDir,
-                        errno
-                    );
-                    homeDir.reset();
-                }
-            } else if (st.st_uid != geteuid()) {
-                unownedUserHomeDir.swap(homeDir);
-            }
-        }
-        if (!homeDir) {
-            homeDir = tryGetHomeOf(geteuid());
-            if (homeDir && unownedUserHomeDir && unownedUserHomeDir != homeDir) {
-                printTaggedWarning(
-                    "$HOME ('%s') is not owned by you, falling back to the one defined in the "
-                    "'passwd' file ('%s')",
-                    *unownedUserHomeDir,
-                    *homeDir
-                );
-            }
-        }
-        return homeDir;
-    }();
-    return homeDir;
+    return match_result(
+        rust::lix::users::get_home(),
+        [&](auto home_rs) { return rust::to_std_string(home_rs.into_os_string()); },
+        [&](auto err) -> std::optional<Path> { return std::nullopt; }
+    );
 }
 
 Path getHome()
 {
-    if (auto home = tryGetHome()) {
-        return std::move(*home);
-    } else {
-        throw Error("cannot determine user's home directory");
-    }
+    return rust::to_std_string(unwrap(rust::lix::users::get_home()).into_os_string());
 }
 
 Path getCacheDir()
 {
-    // We follow systemd semantics here:
-    // https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RuntimeDirectory=
-    static auto cacheDir = [] {
-        auto userCacheDir = getEnv("XDG_CACHE_HOME");
-        auto serviceCacheDir = getEnv("CACHE_DIRECTORY");
-
-        if (serviceCacheDir) {
-            return *serviceCacheDir;
-        }
-
-        if (userCacheDir) {
-            return *userCacheDir;
-        }
-
-        return getHome() + "/.cache";
-    }();
-
-    return cacheDir;
+    return rust::to_std_string(unwrap(rust::lix::users::get_cache_dir()).into_os_string());
 }
 
 
 Path getConfigDir()
 {
-    auto configDir = getEnv("XDG_CONFIG_HOME");
-    return configDir ? *configDir : getHome() + "/.config";
+    return rust::to_std_string(unwrap(rust::lix::users::get_config_dir()).into_os_string());
 }
 
 std::vector<Path> getConfigDirs()
 {
-    auto configDirs = getEnv("XDG_CONFIG_DIRS").value_or("/etc/xdg");
-    std::vector<Path> result = tokenizeString<std::vector<std::string>>(configDirs, ":");
-    if (auto configHome = getEnv("XDG_CONFIG_HOME")) {
-        result.insert(result.begin(), *configHome);
-    } else if (auto userHome = tryGetHome()) {
-        result.insert(result.begin(), *userHome + "/.config");
+    auto paths_rs =  unwrap(rust::lix::users::get_config_dirs());
+
+    std::vector<Path> paths;
+    for (auto path : paths_rs.iter()) {
+        paths.push_back(rust::to_std_string(path.as_ref().as_os_str()));
     }
-    return result;
+
+    return paths;
 }
 
 Path getDataDir()
 {
-    auto dataDir = getEnv("XDG_DATA_HOME");
-    return dataDir ? *dataDir : getHome() + "/.local/share";
+    return rust::to_std_string(unwrap(rust::lix::users::get_data_dir()).into_os_string());
 }
 
 Path getStateDir()
 {
-    auto stateDir = getEnv("XDG_STATE_HOME");
-    return stateDir ? *stateDir : getHome() + "/.local/state";
+    return rust::to_std_string(unwrap(rust::lix::users::get_state_dir()).into_os_string());
 }
 
 Path createNixStateDir()
 {
-    Path dir = getStateDir() + "/nix";
-    createDirs(dir);
-    return dir;
+    return rust::to_std_string(unwrap(rust::lix::users::create_nix_state_dir()).into_os_string());
 }
 
 }
