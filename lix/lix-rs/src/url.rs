@@ -11,6 +11,31 @@ pub fn parse_url(url: &str) -> Result<Url, Report> {
     Ok(Url::parse(url)?)
 }
 
+/// Although that's not really standardized anywhere, a number of tools
+/// use a scheme in the form `x+y` in urls, where `y` is the "transport layer"
+/// scheme, and `x` is the "application layer" scheme.
+///
+/// For example git uses `git+https` to designate remotes using a Git
+/// protocol over https.
+#[derive(Debug, Eq, PartialEq)]
+pub struct ParsedUrlScheme {
+    pub application: Option<String>,
+    pub transport: String,
+}
+
+impl From<&str> for ParsedUrlScheme {
+    fn from(value: &str) -> Self {
+        let (application, transport) = value
+            .split_once("+")
+            .map(|(a, t)| (Some(a.to_string()), t.to_string()))
+            .unwrap_or_else(|| (None, value.to_string()));
+        Self {
+            application,
+            transport,
+        }
+    }
+}
+
 pub trait UrlExt {
     /// The base of the url. I.e. the Url without query and fragment.
     fn base_str(&self) -> String;
@@ -21,6 +46,8 @@ pub trait UrlExt {
     fn path_decoded(&self) -> OsString;
     /// Fragment of the url, with its escapes decoded.
     fn fragment_decoded(&self) -> Option<OsString>;
+    /// Scheme parsed into application and transport
+    fn parsed_scheme(&self) -> ParsedUrlScheme;
 }
 
 impl UrlExt for Url {
@@ -44,6 +71,10 @@ impl UrlExt for Url {
 
     fn fragment_decoded(&self) -> Option<OsString> {
         self.fragment().map(percent_decode)
+    }
+
+    fn parsed_scheme(&self) -> ParsedUrlScheme {
+        self.scheme().into()
     }
 }
 
@@ -128,5 +159,69 @@ mod test {
                 .into_iter()
                 .collect()
         );
+    }
+
+    mod scheme {
+        use super::*;
+
+        #[test]
+        fn https() {
+            let expected = ParsedUrlScheme {
+                application: None,
+                transport: "https".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from("https"), expected);
+        }
+
+        #[test]
+        fn git_https() {
+            let expected = ParsedUrlScheme {
+                application: Some("git".to_string()),
+                transport: "https".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from("git+https"), expected);
+        }
+
+        #[test]
+        fn git_https_smt() {
+            let expected = ParsedUrlScheme {
+                application: Some("git".to_string()),
+                transport: "https+something".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from("git+https+something"), expected);
+        }
+
+        #[test]
+        fn emtpy_str() {
+            let expected = ParsedUrlScheme {
+                application: None,
+                transport: "".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from(""), expected);
+        }
+
+        #[test]
+        fn emtpy_application() {
+            let expected = ParsedUrlScheme {
+                application: Some("".to_string()),
+                transport: "https".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from("+https"), expected);
+        }
+
+        #[test]
+        fn emtpy_transport() {
+            let expected = ParsedUrlScheme {
+                application: Some("git".to_string()),
+                transport: "".to_string(),
+            };
+
+            assert_eq!(ParsedUrlScheme::from("git+"), expected);
+        }
     }
 }

@@ -20,6 +20,7 @@ mod ::url {
 		fn base_str(&self) -> String use crate::url::UrlExt;
 		fn path_decoded(&self) -> OsString use crate::url::UrlExt;
 		fn fragment_decoded(&self) -> Option<OsString> use crate::url::UrlExt;
+		fn parsed_scheme(&self) -> crate::url::ParsedUrlScheme use crate::url::UrlExt;
 	}
 }
 
@@ -30,6 +31,11 @@ mod crate::url {
 	fn percent_encode(&OsStr) -> String;
 	fn decode_query(&str) -> Result<::std::collections::hash_map::HashMap<OsString, Option<OsString>>, Report>;
 
+	type ParsedUrlScheme {
+		#layout_conservative(size = 48, align = 8);
+		field application (offset = auto, type = Option<String>);
+		field transport (offset = auto, type = String);
+	}
 }
 
 mod ::std::collections::hash_map {
