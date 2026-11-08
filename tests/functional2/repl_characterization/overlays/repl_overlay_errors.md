@@ -17,33 +17,33 @@ error:
              |                ^
             2| let
 
-       … while evaluating final
-         at «string»:5:1:
-            4| in
-            5| final
+       … while evaluating overlaysOutput
+         at «string»:8:1:
+            7| in
+            8| overlaysOutput
              | ^
-            6|
+            9|
 
        … while calling the 'foldl'' builtin
-         at «string»:3:11:
-            2| let
-            3|   final = builtins.foldl' (prev: function: prev // (function info final prev)) initial functions;
-             |           ^
-            4| in
+         at «string»:4:20:
+            3|   final = initial // overlaysOutput;
+            4|   overlaysOutput = builtins.foldl' (
+             |                    ^
+            5|     prev: function: prev // (function info final (initial // prev))
 
        … while calling anonymous lambda
-         at «string»:3:34:
-            2| let
-            3|   final = builtins.foldl' (prev: function: prev // (function info final prev)) initial functions;
-             |                                  ^
-            4| in
+         at «string»:5:11:
+            4|   overlaysOutput = builtins.foldl' (
+            5|     prev: function: prev // (function info final (initial // prev))
+             |           ^
+            6|   ) { } functions;
 
        … from call site
-         at «string»:3:53:
-            2| let
-            3|   final = builtins.foldl' (prev: function: prev // (function info final prev)) initial functions;
-             |                                                     ^
-            4| in
+         at «string»:5:30:
+            4|   overlaysOutput = builtins.foldl' (
+            5|     prev: function: prev // (function info final (initial // prev))
+             |                              ^
+            6|   ) { } functions;
 
        … while calling anonymous lambda
          at /pwd/repl-overlay-fail.nix:1:14:

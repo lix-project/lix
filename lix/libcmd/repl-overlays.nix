@@ -1,5 +1,8 @@
 info: initial: functions:
 let
-  final = builtins.foldl' (prev: function: prev // (function info final prev)) initial functions;
+  final = initial // overlaysOutput;
+  overlaysOutput = builtins.foldl' (
+    prev: function: prev // (function info final (initial // prev))
+  ) { } functions;
 in
-final
+overlaysOutput
