@@ -162,14 +162,7 @@ try {
             dependencies.add(worker.goalFactory().makePathSubstitutionGoal(i));
 
     TRY_AWAIT(waitForGoals(dependencies.releaseAsArray()));
-    co_return co_await referencesValid();
-} catch (...) {
-    co_return result::current_exception();
-}
 
-
-kj::Promise<Result<Goal::WorkResult>> PathSubstitutionGoal::referencesValid() noexcept
-try {
     trace("all references realised");
 
     if (nrFailed > 0) {
@@ -185,14 +178,6 @@ try {
         if (i != storePath) /* ignore self-references */
             assert(TRY_AWAIT(worker.store.isValidPath(i)));
 
-    co_return TRY_AWAIT(tryToRun());
-} catch (...) {
-    co_return result::current_exception();
-}
-
-
-kj::Promise<Result<Goal::WorkResult>> PathSubstitutionGoal::tryToRun() noexcept
-try {
     trace("trying to run");
 
     auto & fetchPath = subPath ? *subPath : storePath;
@@ -241,13 +226,6 @@ try {
         co_return co_await tryNext();
     } while (false);
 
-    co_return co_await finished();
-} catch (...) {
-    co_return result::current_exception();
-}
-
-kj::Promise<Result<Goal::WorkResult>> PathSubstitutionGoal::finished() noexcept
-try {
     trace("substitute finished");
 
     worker.markContentsGood(storePath);
