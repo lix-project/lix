@@ -277,9 +277,7 @@ try {
         }
     }
 
-    if (!dependencies.empty()) { /* to prevent hang (no wake-up event) */
-        TRY_AWAIT(waitForGoals(dependencies.releaseAsArray()));
-    }
+    TRY_AWAIT(waitForGoals(dependencies.releaseAsArray()));
     co_return co_await outputsSubstitutionTried();
 } catch (...) {
     co_return result::current_exception();
@@ -422,9 +420,7 @@ try {
         dependencies.add(worker.goalFactory().makePathSubstitutionGoal(i));
     }
 
-    if (!dependencies.empty()) {/* to prevent hang (no wake-up event) */
-        TRY_AWAIT(waitForGoals(dependencies.releaseAsArray()));
-    }
+    TRY_AWAIT(waitForGoals(dependencies.releaseAsArray()));
     co_return co_await inputsRealised();
 } catch (...) {
     co_return result::current_exception();
