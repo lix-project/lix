@@ -44,20 +44,9 @@ struct PathSubstitutionGoal : public Goal
     std::shared_ptr<const ValidPathInfo> info;
 
     /**
-     * Pipe for the substituter's standard output.
-     */
-    kj::Own<kj::CrossThreadPromiseFulfiller<void>> outPipe;
-
-    /**
      * Whether to try to repair a valid path.
      */
     RepairFlag repair;
-
-    /**
-     * Location where we're downloading the substitute.  Differs from
-     * storePath when doing a repair.
-     */
-    Path destPath;
 
     NotifyingCounter<uint64_t>::Bump maintainExpectedSubstitutions,
         maintainRunningSubstitutions, maintainExpectedNar, maintainExpectedDownload;
