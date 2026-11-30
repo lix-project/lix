@@ -1,3 +1,5 @@
+#include "libstore/store-api.hh"
+#include "libutil/logging.hh"
 #include "lix/libstore/build/worker.hh"
 #include "lix/libstore/build/substitution-goal.hh"
 #include "lix/libstore/nar-info.hh"
@@ -210,6 +212,8 @@ try {
                     sub->getUri()
                 );
             }
+        } catch (SubstituteGone & e) {
+            printTaggedWarning("%1%", Uncolored(e.info().msg));
         } catch (std::exception & e) { // NOLINT(lix-foreign-exceptions)
             printError("%1%", Uncolored(e.what()));
 
@@ -217,9 +221,7 @@ try {
                or the substitute has disappeared. The latter case behaves
                the same as the substitute never having existed in the
                first place. */
-            if (dynamic_cast<SubstituteGone *>(&e) == nullptr) {
-                substituterFailed = true;
-            }
+            substituterFailed = true;
         }
 
         /* Try the next substitute */
