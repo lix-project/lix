@@ -116,8 +116,7 @@
       # for repl debugging
       inherit self;
 
-      # A Nixpkgs overlay that overrides the 'nix' and
-      # 'nix.perl-bindings' packages.
+      # A Nixpkgs overlay that overrides the 'nix' package.
       inherit overlays;
 
       # Modules to configure the overlay and add config needed
@@ -194,7 +193,6 @@
           # this is just jobs that are special
 
           binaryTarball = self.hydraJobs.binaryTarball.${system};
-          perlBindings = self.hydraJobs.perlBindings.${system};
           nix-eval-jobs = self.hydraJobs.nix-eval-jobs.${system};
           nixpkgsLibTests = self.hydraJobs.tests.nixpkgsLibTests.${system};
           rl-next = self.hydraJobs.rl-next.${system};

@@ -220,9 +220,6 @@ lib.fix (self: {
       system: nixpkgsFor.${system}.native.callPackage ../../tests/repl-completion.nix { }
     );
 
-    # Perl bindings for various platforms.
-    perlBindings = forAllSystems (system: nixpkgsFor.${system}.native.nix.passthru.perl-bindings);
-
     # nix-eval-jobs can be built against this Lix.
     nix-eval-jobs = forAllSystems (system: nixpkgsFor.${system}.native.nix-eval-jobs);
 
