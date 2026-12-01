@@ -16,7 +16,7 @@ pub fn get_home() -> Result<PathBuf, Report> {
     if let Some(home_dir) = env::home_dir() {
         // NOTE: `std::env::home_dir()` can returns an empty `PathBuf` if the information is from
         // from `getpwuid_r`
-        if home_dir.is_empty() {
+        if home_dir.as_os_str().is_empty() {
             bail!("Could not determine user's home directory");
         }
 
