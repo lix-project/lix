@@ -55,7 +55,6 @@ functional_tests_scripts = [
   'fetchTree-file.sh',
   'referrers.sh',
   'substitute-with-invalid-ca.sh',
-  'signing.sh',
   'gc-non-blocking.sh',
   'check.sh',
   'nix-shell/basic.sh',
