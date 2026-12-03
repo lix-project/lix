@@ -442,12 +442,14 @@ struct StreamToSourceAdapter : Source
  * Use with FramedSink, which also allows the logical stream to be terminated
  * in the event of an exception.
  */
-struct FramedSource : Source
+struct FramedSource : BufferedSource
 {
     Source & from;
     bool eof = false;
-    std::vector<char> pending;
-    size_t pos = 0;
+    /**
+     * Bytes of the current frame that have not been consumed from `from` yet.
+     */
+    size_t remaining = 0;
 
     FramedSource(Source & from) : from(from)
     { }
@@ -456,36 +458,31 @@ struct FramedSource : Source
     {
         try {
             if (!eof) {
-                while (true) {
-                    auto n = readNum<unsigned>(from);
-                    if (!n) break;
-                    std::vector<char> data(n);
-                    from(data.data(), n);
-                }
+                NullSink sink;
+                drainInto(sink);
             }
         } catch (...) {
             ignoreExceptionInDestructor();
         }
     }
 
-    size_t read(char * data, size_t len) override
+protected:
+    size_t readUnbuffered(char * data, size_t len) override
     {
         if (eof) throw EndOfFile("reached end of FramedSource");
 
-        if (pos >= pending.size()) {
-            size_t len = readNum<unsigned>(from);
-            if (!len) {
+        if (remaining == 0) {
+            auto n = readNum<unsigned>(from);
+            if (!n) {
                 eof = true;
                 return 0;
             }
-            pending = std::vector<char>(len);
-            pos = 0;
-            from(pending.data(), len);
+            remaining = n;
         }
 
-        auto n = std::min(len, pending.size() - pos);
-        memcpy(data, pending.data() + pos, n);
-        pos += n;
+        auto n = std::min<size_t>(len, remaining);
+        n = from.read(data, n);
+        remaining -= n;
         return n;
     }
 };

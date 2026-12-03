@@ -24,11 +24,17 @@ template<typename T>
 static std::string toWire(const std::type_identity_t<T> & val)
 {
     std::string result;
-    auto g = [] (const auto & val) -> WireFormatGenerator { co_yield val; }(val);
+    auto g = [](const auto & val) -> WireFormatGenerator { co_yield val; }(val);
     while (auto buffer = g.next()) {
         result.append(buffer->data(), buffer->size());
     }
     return result;
+}
+
+inline void addFrame(std::string & wire, std::string_view payload)
+{
+    wire += toWire<uint64_t>(payload.size());
+    wire += payload;
 }
 
 TEST(WireFormatGenerator, uint64_t)
@@ -233,6 +239,161 @@ TEST(GeneratorSource, works)
     ASSERT_EQ(src.read(buf, sizeof(buf)), 1);
     ASSERT_EQ(buf[0], 'd');
     ASSERT_THROW(src.read(buf, sizeof(buf)), EndOfFile);
+}
+
+struct CountingSource : Source
+{
+    std::string data;
+    size_t pos = 0;
+    size_t maxRead;
+    size_t largestRead = 0;
+    size_t readCalls = 0;
+
+    CountingSource(std::string data, size_t maxRead) : data(std::move(data)), maxRead(maxRead) {}
+
+    size_t read(char * buf, size_t len) override
+    {
+        if (pos >= data.size()) {
+            throw EndOfFile("end of CountingSource");
+        }
+        largestRead = std::max(largestRead, len);
+        readCalls += 1;
+        auto n = std::min({len, maxRead, data.size() - pos});
+        memcpy(buf, data.data() + pos, n);
+        pos += n;
+        return n;
+    }
+};
+
+TEST(FramedSource, readsFramesInOrder)
+{
+    std::string wire;
+    addFrame(wire, "hello");
+    addFrame(wire, " ");
+    addFrame(wire, "world");
+
+    StringSource from(wire);
+    FramedSource src(from);
+
+    ASSERT_EQ(src.drain(), "hello world");
+}
+
+TEST(FramedSource, pushesEndOfFileAfterTheTerminator)
+{
+    std::string wire;
+    addFrame(wire, "abc");
+    wire += toWire<uint64_t>(0);
+
+    StringSource from(wire);
+    FramedSource src(from);
+
+    char buf[3];
+    ASSERT_EQ(src.read(buf, sizeof(buf)), 3);
+    ASSERT_EQ(std::string_view(buf, 3), "abc");
+    ASSERT_EQ(src.read(buf, sizeof(buf)), 0);
+    ASSERT_THROW(src.read(buf, sizeof(buf)), EndOfFile);
+}
+
+TEST(FramedSource, aShortReadStaysInsideTheFrame)
+{
+    std::string wire;
+    addFrame(wire, "abcd");
+    addFrame(wire, "ef");
+
+    // the underlying source will hand out one byte at a time
+    CountingSource from(wire, 1);
+    FramedSource src(from);
+
+    char buf[3];
+    src(buf, sizeof(buf));
+    ASSERT_EQ(std::string_view(buf, 3), "abc");
+    ASSERT_EQ(src.read(buf, sizeof(buf)), 1);
+    ASSERT_EQ(std::string_view(buf, 1), "d");
+    src(buf, 2);
+    ASSERT_EQ(std::string_view(buf, 2), "ef");
+}
+
+TEST(FramedSource, buffersSmallReadsWithinAFrame)
+{
+    std::string payload(4, 'x');
+    std::string wire;
+    addFrame(wire, payload);
+
+    CountingSource from(wire, 1024);
+    FramedSource src(from);
+
+    char buf[1];
+    for (size_t i = 0; i < payload.size(); ++i) {
+        ASSERT_EQ(src.read(buf, sizeof(buf)), 1);
+        ASSERT_EQ(buf[0], 'x');
+    }
+
+    ASSERT_EQ(from.readCalls, 2);
+}
+
+TEST(FramedSource, aHugeDeclaredFrameDoesNotPreallocateOrReadAtOnce)
+{
+    std::string wire = toWire<uint64_t>(std::numeric_limits<uint32_t>::max());
+    wire += "xy";
+
+    CountingSource from(wire, 1);
+    {
+        FramedSource src(from);
+        char buf[1];
+        ASSERT_EQ(src.read(buf, sizeof(buf)), 1);
+        ASSERT_EQ(buf[0], 'x');
+
+        from.largestRead = 0;
+    }
+
+    // this is the draining procedure and the reads can never exceed 64 KiB steps.
+    ASSERT_EQ(from.pos, wire.size());
+    ASSERT_LE(from.largestRead, 64 * 1024);
+}
+
+TEST(FramedSource, theDestructorDrainsPendingFramesInBoundedSteps)
+{
+    std::string wire;
+    addFrame(wire, "first");
+    addFrame(wire, std::string(300L * 1024, 'x'));
+    addFrame(wire, "last");
+
+    CountingSource from(wire, 1024);
+    {
+        FramedSource src(from);
+        char buf[5];
+        ASSERT_EQ(src.read(buf, sizeof(buf)), 5);
+        ASSERT_EQ(std::string_view(buf, 5), "first");
+        from.largestRead = 0;
+    }
+
+    ASSERT_THROW(from.read(nullptr, 0), EndOfFile);
+    ASSERT_EQ(from.pos, wire.size());
+    ASSERT_LE(from.largestRead, 64 * 1024);
+}
+
+TEST(FramedSource, theDestructorStopsAtTheEndOfTheFrameStream)
+{
+    std::string wire;
+    addFrame(wire, "payload");
+    // a plain terminator then unrelated bytes belonging to the caller
+    wire += toWire<uint64_t>(0);
+    wire += "trailing";
+
+    CountingSource from(wire, 1024);
+    size_t posBeforeDestructor = 0;
+    size_t posAfterHeader = 0;
+    {
+        FramedSource src(from);
+        char buf[8];
+        ASSERT_EQ(src.read(buf, sizeof(buf)), 7);
+        posBeforeDestructor = from.pos;
+        posAfterHeader = posBeforeDestructor + sizeof(uint64_t);
+    }
+
+    // the draining procedure is not allowed to consumer caller's bytes.
+    ASSERT_EQ(from.pos, posAfterHeader);
+    ASSERT_EQ(from.data.substr(from.pos), "trailing");
 }
 
 }
