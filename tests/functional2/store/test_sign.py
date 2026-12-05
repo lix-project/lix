@@ -79,6 +79,28 @@ def test_sign(nix: Nix, tmp_path: Path):
 
 
 @with_files({"config.nix": get_global_asset("config.nix")})
+def test_sign_content_addressed(nix: Nix, tmp_path: Path):
+    sk, pk = make_key(nix, tmp_path, "cache1.example.org")
+
+    source = tmp_path / "source"
+    source.write_text("hello\n")
+
+    out = nix.nix(["store", "add-file", str(source)]).run().ok().stdout_plain.strip()
+    ca = info(nix, out)["ca"]
+    assert isinstance(ca, str)
+    assert ca.startswith("fixed:sha256:")
+
+    # Content addressed contents is considered as signed with the maximum
+    # amount of signatures requested. It is NOT signed though.
+    verify(nix, out).ok()
+    verify(nix, out, "--sigs-needed", str(MAX_SIGS)).ok()
+
+    # Signing a content-addressed path must not overflow its valid signatures.
+    nix.nix(["store", "sign", "--key-file", str(sk), out]).run().ok()
+    verify(nix, out, "--sigs-needed", str(MAX_SIGS), "--trusted-public-keys", pk).ok()
+
+
+@with_files({"config.nix": get_global_asset("config.nix")})
 def test_sign_cache_roundtrip(nix: Nix, tmp_path: Path):
     sk1, pk1 = make_key(nix, tmp_path, "cache1.example.org")
     sk2, pk2 = make_key(nix, tmp_path, "cache2.example.org")
