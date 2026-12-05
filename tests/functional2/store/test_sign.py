@@ -79,6 +79,42 @@ def test_sign(nix: Nix, tmp_path: Path):
 
 
 @with_files({"config.nix": get_global_asset("config.nix")})
+def test_sign_accumulates_signatures(nix: Nix, tmp_path: Path):
+    sk1, pk1 = make_key(nix, tmp_path, "cache1.example.org")
+    sk2, pk2 = make_key(nix, tmp_path, "cache2.example.org")
+
+    out = build(nix)
+
+    nix.nix(["store", "sign", "--key-file", str(sk1), out]).run().ok()
+    nix.nix(["store", "sign", "--key-file", str(sk2), out]).run().ok()
+
+    assert signers(info(nix, out)) == {"cache1.example.org", "cache2.example.org"}
+
+    verify(nix, out).ok()
+    verify(nix, out, "--sigs-needed", "1", "--trusted-public-keys", pk1).ok()
+    verify(nix, out, "--sigs-needed", "2", "--trusted-public-keys", pk1).expect(2)
+    verify(nix, out, "--sigs-needed", "2", "--trusted-public-keys", f"{pk1} {pk2}").ok()
+
+
+@with_files({"config.nix": get_global_asset("config.nix")})
+def test_sign_unsigned(nix: Nix, tmp_path: Path):
+    sk1, pk1 = make_key(nix, tmp_path, "cache1.example.org")
+
+    out = build(nix)
+
+    unsigned = info(nix, out)
+    assert unsigned["ultimate"] is True
+    assert "signatures" not in unsigned
+
+    verify(nix, out).ok()
+    verify(nix, out, "--sigs-needed", "1").expect(2)
+    verify(nix, out, "--sigs-needed", "1", "--trusted-public-keys", pk1).expect(2)
+
+    nix.nix(["store", "sign", "--key-file", str(sk1), out]).run().ok()
+    verify(nix, out, "--sigs-needed", "1", "--trusted-public-keys", pk1).ok()
+
+
+@with_files({"config.nix": get_global_asset("config.nix")})
 def test_sign_content_addressed(nix: Nix, tmp_path: Path):
     sk, pk = make_key(nix, tmp_path, "cache1.example.org")
 
