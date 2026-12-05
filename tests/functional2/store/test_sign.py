@@ -79,6 +79,41 @@ def test_sign(nix: Nix, tmp_path: Path):
 
 
 @with_files({"config.nix": get_global_asset("config.nix")})
+def test_sign_cache_roundtrip(nix: Nix, tmp_path: Path):
+    sk1, pk1 = make_key(nix, tmp_path, "cache1.example.org")
+    sk2, pk2 = make_key(nix, tmp_path, "cache2.example.org")
+
+    out = build(nix)
+    nix.nix(["store", "sign", "--key-file", str(sk1), out]).run().ok()
+
+    cache = tmp_path / "cache"
+    nix.nix(["copy", "--to", f"file://{cache}", out]).run().ok()
+
+    cached = info(nix, out, "--store", f"file://{cache}")
+    assert signers(cached) == {"cache1.example.org"}
+    assert cached.get("ultimate", False) is False
+
+    nix.nix(["store", "sign", "--store", f"file://{cache}", "--key-file", str(sk2), out]).run().ok()
+
+    accumulated = info(nix, out, "--store", f"file://{cache}")
+    assert signers(accumulated) == {"cache1.example.org", "cache2.example.org"}
+
+    nix.nix(
+        [
+            "store",
+            "verify",
+            "--store",
+            f"file://{cache}",
+            "--sigs-needed",
+            "2",
+            "--trusted-public-keys",
+            f"{pk1} {pk2}",
+            out,
+        ]
+    ).run().ok()
+
+
+@with_files({"config.nix": get_global_asset("config.nix")})
 @with_diverted_store
 @pytest.mark.no_daemon
 @pytest.mark.skipif(sys.platform == "darwin", reason="diverted stores cannot build on Darwin")
