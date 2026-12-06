@@ -622,11 +622,7 @@ bool ExternalCommand::processArgs(const Strings & args, bool finish)
 }
 
 void ExternalCommand::run() {
-    printMsg(
-        lvlChatty,
-        "running external command: %s",
-        concatMapStringsSep(" ", externalArgv, shellEscape)
-    );
+    printChatty("running external command: %s", concatMapStringsSep(" ", externalArgv, shellEscape));
     restoreProcessContext();
     sys::execv(absoluteBinaryPath, externalArgv);
 

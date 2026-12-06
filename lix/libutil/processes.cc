@@ -293,8 +293,7 @@ RunningProgram runProgram2(const RunOptions & options)
     Pipe out;
     if (options.captureStdout) out.create();
 
-    printMsg(
-        lvlChatty,
+    printChatty(
         "running command%s%s: %s %s%s",
         Uncolored(options.searchPath ? " from PATH" : ""),
         Uncolored(options.argv0 ? " with explicit argv0" : ""),

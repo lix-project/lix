@@ -384,7 +384,7 @@ try {
                         nrFailed++;
                         if (!settings.keepGoing)
                             throw e;
-                        printMsg(lvlError, "could not copy %s: %s", printStorePath(path), e.what());
+                        printError("could not copy %s: %s", printStorePath(path), e.what());
                         goto failed;
                     }
 

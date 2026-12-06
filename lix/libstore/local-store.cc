@@ -1513,7 +1513,7 @@ try {
         printInfo("checking link hashes...");
 
         for (auto & link : readDirectory(linksDir)) {
-            printMsg(lvlTalkative, "checking contents of '%s'", link.name);
+            printTalkative("checking contents of '%s'", link.name);
             Path linkPath = linksDir + "/" + link.name;
             std::string hash = base32Encode(hashPath(HashType::SHA256, linkPath).first);
             if (hash != link.name) {
@@ -1543,7 +1543,7 @@ try {
                 );
 
                 /* Check the content hash (optionally - slow). */
-                printMsg(lvlTalkative, "checking contents of '%s'", toRealPath(printStorePath(i)));
+                printTalkative("checking contents of '%s'", toRealPath(printStorePath(i)));
 
                 auto hashSink = HashSink(info->narHash.type);
 

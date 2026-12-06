@@ -1011,7 +1011,9 @@ static void queryJSON(EvalState & state, Globals & globals, std::vector<DrvInfo>
                 }
             }
         } catch (AssertionError & e) {
-            printMsg(lvlTalkative, "skipping derivation named '%1%' which gives an assertion failure", i.queryName(state));
+            printTalkative(
+                "skipping derivation named '%1%' which gives an assertion failure", i.queryName(state)
+            );
         } catch (Error & e) {
             e.addTrace(nullptr, "while querying the derivation named '%1%'", i.queryName(state));
             throw;
@@ -1111,7 +1113,9 @@ static void opQuery(Globals & globals, Strings opFlags, Strings opArgs)
             try {
                 paths.insert(i.queryOutPath(*state));
             } catch (AssertionError & e) {
-                printMsg(lvlTalkative, "skipping derivation named '%s' which gives an assertion failure", i.queryName(*state));
+                printTalkative(
+                    "skipping derivation named '%s' which gives an assertion failure", i.queryName(*state)
+                );
                 i.setFailed();
             }
         validPaths = globals.aio.blockOn(store.queryValidPaths(paths));
@@ -1348,10 +1352,8 @@ static void opQuery(Globals & globals, Strings opFlags, Strings opArgs)
                 cout.flush();
 
             } catch (AssertionError & e) {
-                printMsg(
-                    lvlTalkative,
-                    "skipping derivation named '%1%' which gives an assertion failure",
-                    i.queryName(*state)
+                printTalkative(
+                    "skipping derivation named '%1%' which gives an assertion failure", i.queryName(*state)
                 );
             } catch (Error & e) {
                 e.addTrace(nullptr, "while querying the derivation named '%1%'", i.queryName(*state));

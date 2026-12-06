@@ -916,7 +916,7 @@ try {
                 continue;
             }
 
-            printMsg(lvlTalkative, "deleting unused link '%1%'", path);
+            printTalkative("deleting unused link '%1%'", path);
 
             if (sys::unlink(path) == -1) {
                 throw SysError("deleting '%1%'", path);

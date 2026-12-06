@@ -399,7 +399,7 @@ int main(int argc, char **argv) {
             throw UsageError("no expression specified");
 
         if (myArgs.gcRootsDir == "") {
-            printMsg(lvlError, "warning: `--gc-roots-dir' not specified");
+            printError("warning: `--gc-roots-dir' not specified");
         } else {
             myArgs.gcRootsDir = std::filesystem::absolute(myArgs.gcRootsDir);
         }

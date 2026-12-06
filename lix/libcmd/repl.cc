@@ -421,14 +421,14 @@ ReplExitStatus NixRepl::mainLoop()
                 // input without clearing the input so far.
                 continue;
             } else {
-                printMsg(lvlError, "%1%", Uncolored(e.msg()));
+                printError("%1%", Uncolored(e.msg()));
             }
         } catch (EvalError & e) {
-            printMsg(lvlError, "%1%", Uncolored(e.msg()));
+            printError("%1%", Uncolored(e.msg()));
         } catch (Error & e) {
-            printMsg(lvlError, "%1%", Uncolored(e.msg()));
+            printError("%1%", Uncolored(e.msg()));
         } catch (Interrupted & e) {
-            printMsg(lvlError, "%1%", Uncolored(e.msg()));
+            printError("%1%", Uncolored(e.msg()));
         }
 
         // We handled the current input fully, so we should clear it

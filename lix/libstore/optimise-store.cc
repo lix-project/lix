@@ -62,7 +62,7 @@ LocalStore::InodeHash LocalStore::loadInodeHash()
     }
     if (errno) throw SysError("reading directory '%1%'", linksDir);
 
-    printMsg(lvlTalkative, "loaded %1% hash inodes", inodeHash.size());
+    printTalkative("loaded %1% hash inodes", inodeHash.size());
 
     return inodeHash;
 }
@@ -214,7 +214,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
         return std::nullopt;
     }
 
-    printMsg(lvlTalkative, "linking '%1%' to '%2%'", path, linkPath);
+    printTalkative("linking '%1%' to '%2%'", path, linkPath);
 
     /* Make the containing directory writable, but only if it's not
        the store itself (we don't want or need to mess with its

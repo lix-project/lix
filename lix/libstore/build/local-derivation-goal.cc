@@ -816,7 +816,7 @@ try {
     printChatty("executing builder '%1%'", drv->builder);
     printChatty("using builder args '%1%'", concatStringsSep(" ", drv->args));
     for (auto & i : drv->env)
-        printMsg(lvlVomit, "setting builder env variable '%1%'='%2%'", i.first, i.second);
+        printVomit("setting builder env variable '%1%'='%2%'", i.first, i.second);
 
     /* Create the log file. */
     openLogFile();

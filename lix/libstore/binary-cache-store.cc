@@ -174,10 +174,13 @@ try {
                                                  : "");
 
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now2 - now1).count();
-    printMsg(lvlTalkative, "copying path '%1%' (%2% bytes, compressed %3$.1f%% in %4% ms) to binary cache",
-        printStorePath(narInfo->path), info.narSize,
+    printTalkative(
+        "copying path '%1%' (%2% bytes, compressed %3$.1f%% in %4% ms) to binary cache",
+        printStorePath(narInfo->path),
+        info.narSize,
         ((1.0 - (double) fileSize / info.narSize) * 100.0),
-        duration);
+        duration
+    );
 
     /* Verify that all references are valid. This may do some .narinfo
        reads, but typically they'll already be cached. */
@@ -245,12 +248,7 @@ try {
                         co_return result::success();
                     }
 
-                    printMsg(
-                        lvlTalkative,
-                        "creating debuginfo link from '%s' to '%s'",
-                        info.key,
-                        info.target
-                    );
+                    printTalkative("creating debuginfo link from '%s' to '%s'", info.key, info.target);
 
                     TRY_AWAIT(upsertFile(info.key, json.dump(), "application/json"));
                     co_return result::success();

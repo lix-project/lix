@@ -313,7 +313,7 @@ size_t TransferItem::headerCallback(void * contents, size_t size, size_t nmemb)
 try {
     size_t realSize = size * nmemb;
     std::string line(static_cast<char *>(contents), realSize);
-    printMsg(lvlVomit, "got header for '%s': %s", uri, trim(line));
+    printVomit("got header for '%s': %s", uri, trim(line));
 
     static std::regex statusLine =
         regex::parse("HTTP/[^ ]+ +[0-9]+(.*)", std::regex::extended | std::regex::icase);
