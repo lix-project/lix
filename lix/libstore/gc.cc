@@ -16,6 +16,7 @@
 #include "lix/libutil/thread-name.hh"
 
 #include <kj/async.h>
+#include <kj/time.h>
 #include <queue>
 #include <regex>
 #include <thread>
@@ -171,10 +172,15 @@ try {
                 if (e.errNo == ECONNREFUSED || e.errNo == ENOENT) {
                     printDebug("GC socket connection refused: %s", e.msg());
                     fdRootsSocket->close();
-                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    goto restart;
+                    goto wait_and_restart;
                 }
                 throw;
+            }
+
+            if (false) {
+            wait_and_restart:
+                co_await AIO().provider.getTimer().afterDelay(100 * kj::MILLISECONDS);
+                goto restart;
             }
         }
 
