@@ -223,7 +223,7 @@ void initLibExpr()
         }
         if (size > maxSize) size = maxSize;
 #endif
-        debug("setting initial heap size to %1% bytes", size);
+        printDebug("setting initial heap size to %1% bytes", size);
         GC_expand_hp(size);
     }
 
@@ -461,7 +461,7 @@ CheckedSourcePath EvalPaths::checkSourcePath(const SourcePath & path_)
 
     /* Resolve symlinks. This is mostly restricted copy of canonPath with
        resolveSymlinks=true, because we need access to intermediat paths. */
-    debug("checking access to '%s'", abspath);
+    printDebug("checking access to '%s'", abspath);
 
     /* Count the number of times we follow a symlink and stop at some
        arbitrary (but high) limit to prevent infinite loops. */
@@ -929,7 +929,7 @@ Value EvalState::evalFile(const SourcePath & path_)
         return i->second->result;
     }
 
-    debug("evaluating file '%1%'", resolvedPath);
+    printDebug("evaluating file '%1%'", resolvedPath);
     Expr & e = ctx.parseExprFromFile(ctx.paths.checkSourcePath(resolvedPath));
 
     try {
@@ -2239,7 +2239,7 @@ try {
                 break;
             } catch (FileTransferError & e) {
                 downloadErrors.push_back(e.what());
-                debug(
+                printDebug(
                     "failed to download '%s' to satisfy NIX_PATH lookup for '%s', continuing on the next "
                     "candidate: %s",
                     url,
@@ -2262,7 +2262,7 @@ try {
     {
         experimentalFeatureSettings.require(Xp::Flakes);
         auto flakeRef = parseFlakeRef(value.substr(6), {}, true, false);
-        debug("fetching flake search path element '%s''", value);
+        printDebug("fetching flake search path element '%s''", value);
         auto storePath =
             TRY_AWAIT(TRY_AWAIT(flakeRef.resolve(store)).fetchTree(store)).first.storePath;
         res = {store->toRealPath(storePath)};
@@ -2281,9 +2281,9 @@ try {
     }
 
     if (res)
-        debug("resolved search path element '%s' to '%s'", value, *res);
+        printDebug("resolved search path element '%s' to '%s'", value, *res);
     else
-        debug("failed to resolve search path element '%s'", value);
+        printDebug("failed to resolve search path element '%s'", value);
 
     searchPathResolved[value] = res;
     co_return res;

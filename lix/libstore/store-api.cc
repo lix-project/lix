@@ -579,10 +579,17 @@ try {
                 if (sub->config().storeDir == config().storeDir)
                     assert(subPath == path.first);
                 if (subPath != path.first)
-                    debug("replaced path '%s' with '%s' for substituter '%s'", printStorePath(path.first), sub->printStorePath(subPath), sub->getUri());
+                    printDebug(
+                        "replaced path '%s' with '%s' for substituter '%s'",
+                        printStorePath(path.first),
+                        sub->printStorePath(subPath),
+                        sub->getUri()
+                    );
             } else if (sub->config().storeDir != config().storeDir) continue;
 
-            debug("checking substituter '%s' for path '%s'", sub->getUri(), sub->printStorePath(subPath));
+            printDebug(
+                "checking substituter '%s' for path '%s'", sub->getUri(), sub->printStorePath(subPath)
+            );
             try {
                 auto info = TRY_AWAIT(sub->queryPathInfo(subPath));
 
@@ -1155,10 +1162,12 @@ try {
             if (dstStore.config().storeDir == srcStore.config().storeDir)
                 assert(storePathForDst == storePathForSrc);
             if (storePathForDst != storePathForSrc)
-                debug("replaced path '%s' to '%s' for substituter '%s'",
-                        srcStore.printStorePath(storePathForSrc),
-                        dstStore.printStorePath(storePathForDst),
-                        dstStore.getUri());
+                printDebug(
+                    "replaced path '%s' to '%s' for substituter '%s'",
+                    srcStore.printStorePath(storePathForSrc),
+                    dstStore.printStorePath(storePathForDst),
+                    dstStore.getUri()
+                );
         }
         return storePathForDst;
     };
@@ -1425,7 +1434,9 @@ try {
                     "'%s' does not exist, so Lix will use '%s' as a chroot store", stateDir, chrootStore
                 );
             } else
-                debug("'%s' does not exist, so Lix will use '%s' as a chroot store", stateDir, chrootStore);
+                printDebug(
+                    "'%s' does not exist, so Lix will use '%s' as a chroot store", stateDir, chrootStore
+                );
             StoreConfig::Params chrootStoreParams;
             chrootStoreParams["root"] = chrootStore;
             // FIXME? this ignores *all* store parameters passed to this function?

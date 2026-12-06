@@ -36,7 +36,7 @@ Goal::WorkResult PathSubstitutionGoal::done(
 {
     BuildResult buildResult{.status = status};
     if (errorMsg) {
-        debug("%1%", Uncolored(*errorMsg));
+        printDebug("%1%", Uncolored(*errorMsg));
         buildResult.errorMsg = *errorMsg;
     }
     return WorkResult{result, std::move(buildResult)};

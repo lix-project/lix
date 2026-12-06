@@ -70,7 +70,7 @@ inline void printDebugLog(auto fmt, const auto &... args)
     capnp::writeMessageToFd(STDIN_FILENO, builder);
 }
 
-#define debug(msg, ...)                      \
+#define printDebug(msg, ...)                 \
     do {                                     \
         if (::nix::printDebugLogs) {         \
             printDebugLog(msg, __VA_ARGS__); \

@@ -1300,7 +1300,7 @@ void LinuxLocalDerivationGoal::prepareSandbox()
             buildUser->getGID()
         );
 
-        debug("using cgroup '%s' for build", context.cgroup->name());
+        printDebug("using cgroup '%s' for build", context.cgroup->name());
 
         /* TODO(raito): it would be very nice if we could propagate system features
          * based on which cgroup controllers are available in `context.cgroup`
@@ -1315,7 +1315,7 @@ void LinuxLocalDerivationGoal::prepareSandbox()
          * Therefore, we decide to always copy all the available controllers
          * to the delegated cgroup.
          */
-        debug(
+        printDebug(
             "available cgroup controllers for cgroup '%s': '%s'",
             context.cgroup->name(),
             concatStringsSep(",", context.cgroup->controllers())
@@ -1477,7 +1477,7 @@ Pid LinuxLocalDerivationGoal::startChild(AutoCloseFD setupFD, AutoCloseFD logPTY
             return userns;
         }();
         if (!userns) {
-            debug("note: not using a user namespace");
+            printDebug("note: not using a user namespace");
         }
 
         auto netns = !wantNetNS ? AutoCloseFD{} : [&] {

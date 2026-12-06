@@ -321,7 +321,7 @@ struct GitHubInputScheme : GitArchiveInputScheme
             TRY_AWAIT(downloadFile(store, url, "source", false, headers)).storePath
         )), "a github API response");
         auto rev = Hash::parseAny(std::string { json["sha"] }, HashType::SHA1);
-        debug("HEAD revision for '%s' is %s", url, base16Encode(rev));
+        printDebug("HEAD revision for '%s' is %s", url, base16Encode(rev));
         co_return rev;
     } catch (...) {
         co_return result::current_exception();
@@ -406,7 +406,7 @@ struct GitLabInputScheme : GitArchiveInputScheme
         )), "a gitlab API response");
         if (json.is_array() && json.size() >= 1 && json[0]["id"] != nullptr) {
             auto rev = Hash::parseAny(std::string(json[0]["id"]), HashType::SHA1);
-            debug("HEAD revision for '%s' is %s", url, base16Encode(rev));
+            printDebug("HEAD revision for '%s' is %s", url, base16Encode(rev));
             co_return rev;
         } else if (json.is_array() && json.size() == 0) {
             throw Error("No commits returned by GitLab API -- does the ref really exist?");
@@ -520,7 +520,7 @@ struct SourceHutInputScheme : GitArchiveInputScheme
             throw BadURL("in '%d', couldn't find ref '%d'", input.to_string(), ref);
 
         auto rev = Hash::parseAny(*id, HashType::SHA1);
-        debug("HEAD revision for '%s' is %s", fmt("%s/%s", base_url, ref), base16Encode(rev));
+        printDebug("HEAD revision for '%s' is %s", fmt("%s/%s", base_url, ref), base16Encode(rev));
         co_return rev;
     } catch (...) {
         co_return result::current_exception();

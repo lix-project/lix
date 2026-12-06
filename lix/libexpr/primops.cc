@@ -260,7 +260,7 @@ static Value import(EvalState & state, Value & vPath, Value * vScope)
                 }
             });
 
-            debug("evaluating file '%1%'", path);
+            printDebug("evaluating file '%1%'", path);
             Expr & e = state.ctx.parseExprFromFile(state.ctx.paths.resolveExprPath(path), staticEnv);
 
             return e.eval(state, *env);
@@ -987,7 +987,7 @@ static Value derivationStrictInternal(EvalState & state, const std::string & drv
             continue;
         }
         auto & key = state.ctx.symbols[i->name];
-        vomit("processing attribute '%1%'", key);
+        printVomit("processing attribute '%1%'", key);
 
         auto handleHashMode = [&](const std::string_view s, NeverAsync = {}) {
             if (s == "recursive") ingestionMethod = FileIngestionMethod::Recursive;

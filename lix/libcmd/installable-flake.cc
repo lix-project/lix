@@ -153,7 +153,7 @@ InstallableFlake::getCursors(EvalState & state)
     auto attrPaths = getActualAttrPaths();
 
     for (auto & attrPath : attrPaths) {
-        debug("trying flake output attribute '%s'", attrPath);
+        printDebug("trying flake output attribute '%s'", attrPath);
 
         auto attr = root->findAlongAttrPath(state, parseAttrPath(attrPath));
         if (attr) {
@@ -190,7 +190,7 @@ FlakeRef InstallableFlake::nixpkgsFlakeRef(EvalState & state) const
 
     if (auto nixpkgsInput = lockedFlake->lockFile.findInput({"nixpkgs"})) {
         if (auto lockedNode = std::dynamic_pointer_cast<const flake::LockedNode>(nixpkgsInput)) {
-            debug("using nixpkgs flake '%s'", lockedNode->lockedRef);
+            printDebug("using nixpkgs flake '%s'", lockedNode->lockedRef);
             return std::move(lockedNode->lockedRef);
         }
     }

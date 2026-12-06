@@ -197,7 +197,7 @@ void CurlMulti::workerThreadMain()
         }
 
         for (auto & item : incoming) {
-            debug("starting %s of %s", item->verb(), item->uri);
+            printDebug("starting %s of %s", item->verb(), item->uri);
             curl_multi_add_handle(curlm.get(), item->req.get());
             items[item->req.get()] = item;
         }
@@ -223,7 +223,7 @@ void CurlMulti::workerThreadMain()
             throw nix::Error("unexpected error from curl_multi_poll(): %s", curl_multi_strerror(mc));
     }
 
-    debug("download thread shutting down");
+    printDebug("download thread shutting down");
 }
 
 void CurlMulti::workerThreadEntry()

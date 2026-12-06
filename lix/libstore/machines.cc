@@ -65,7 +65,7 @@ static std::vector<std::string> expandBuilderLines(const std::string & builders)
             } catch (const SysError & e) {
                 if (e.errNo != ENOENT)
                     throw;
-                debug("cannot find machines file '%s'", path);
+                printDebug("cannot find machines file '%s'", path);
             }
 
             const auto lines = expandBuilderLines(text);

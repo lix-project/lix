@@ -66,7 +66,7 @@ int Pid::kill()
 {
     assert(pid != -1);
 
-    debug("killing process %1%", pid);
+    printDebug("killing process %1%", pid);
 
     /* Send the requested signal to the child. */
     if (::kill(pid, SIGKILL) != 0) {
@@ -104,7 +104,7 @@ int ProcessGroup::kill()
 {
     assert(leader);
 
-    debug("killing process group %1%", leader.get());
+    printDebug("killing process group %1%", leader.get());
 
     // send a kill signal to the leader *only* first. the leader we know may not have
     // actually set its pgid yet, in which case the following kill for the group will
@@ -139,7 +139,7 @@ ProcessGroup::~ProcessGroup() noexcept(false)
 
 void killUser(uid_t uid)
 {
-    debug("killing all processes running under uid '%1%'", uid);
+    printDebug("killing all processes running under uid '%1%'", uid);
 
     assert(uid != 0); /* just to be safe... */
 
@@ -251,7 +251,7 @@ void RunningProgram::waitAndCheck()
             throw ExecError(status, "program '%1%' %2%", program, statusToString(status));
     } else {
         pid.kill();
-        debug("killed subprocess %1% during exception handling", program);
+        printDebug("killed subprocess %1% during exception handling", program);
     }
 }
 

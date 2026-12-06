@@ -139,9 +139,9 @@ void deleteGeneration(const Path & profile, GenerationNumber gen)
 static void deleteGeneration2(const Path & profile, GenerationNumber gen, bool dryRun)
 {
     if (dryRun)
-        notice("would remove profile version %1%", gen);
+        printNotice("would remove profile version %1%", gen);
     else {
-        notice("removing profile version %1%", gen);
+        printNotice("removing profile version %1%", gen);
         deleteGeneration(profile, gen);
     }
 }
@@ -294,7 +294,7 @@ void switchGeneration(
             throw Error("no profile version older than the current (%1%) exists", curGen.value_or(0));
     }
 
-    notice("switching profile from version %d to %d", curGen.value_or(0), dst->number);
+    printNotice("switching profile from version %d to %d", curGen.value_or(0), dst->number);
 
     if (dryRun) return;
 

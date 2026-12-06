@@ -344,7 +344,7 @@ static Value fetch(
             obtainedStorePath = storePath;
         } catch (FileTransferError & e) {
             downloadErrors.push_back(e.what());
-            debug("fetching '%s' has failed, continuing onto the next url: %s", url, e.msg());
+            printDebug("fetching '%s' has failed, continuing onto the next url: %s", url, e.msg());
         }
     }
 

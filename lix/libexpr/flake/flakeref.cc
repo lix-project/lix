@@ -131,7 +131,7 @@ std::pair<FlakeRef, std::string> parseFlakeRefWithFragment(
             if (isFlake) {
 
                 if (!allowMissing && !pathExists(path + "/flake.nix")){
-                    notice("path '%s' does not contain a 'flake.nix', searching up",path);
+                    printNotice("path '%s' does not contain a 'flake.nix', searching up", path);
 
                     // Save device to detect filesystem boundary
                     dev_t device = lstat(path).st_dev;

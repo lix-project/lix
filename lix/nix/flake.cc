@@ -958,7 +958,7 @@ struct CmdFlakeInitCommon : virtual Args, EvalCommand
                             printError("refusing to overwrite existing file '%s'\n please merge it manually with '%s'", to2, from2);
                             conflictedFiles.push_back(to2);
                         } else {
-                            notice("skipping identical file: %s", from2);
+                            printNotice("skipping identical file: %s", from2);
                         }
                         continue;
                     } else
@@ -971,7 +971,7 @@ struct CmdFlakeInitCommon : virtual Args, EvalCommand
                             printError("refusing to overwrite existing file '%s'\n please merge it manually with '%s'", to2, from2);
                             conflictedFiles.push_back(to2);
                         } else {
-                            notice("skipping identical file: %s", from2);
+                            printNotice("skipping identical file: %s", from2);
                         }
                         continue;
                     } else
@@ -980,7 +980,7 @@ struct CmdFlakeInitCommon : virtual Args, EvalCommand
                 else
                     throw Error("file '%s' has unsupported type", from2);
                 changedFiles.push_back(to2);
-                notice("wrote: %s", to2);
+                printNotice("wrote: %s", to2);
             }
         };
 
@@ -993,11 +993,11 @@ struct CmdFlakeInitCommon : virtual Args, EvalCommand
         }
         auto welcomeText = cursor->maybeGetAttr(*evalState, "welcomeText");
         if (welcomeText) {
-            notice(
+            printNotice(
                 "\n%1%",
-                Uncolored(renderMarkdownToTerminal(
-                    welcomeText->getString(*evalState), StandardOutputStream::Stderr
-                ))
+                Uncolored(
+                    renderMarkdownToTerminal(welcomeText->getString(*evalState), StandardOutputStream::Stderr)
+                )
             );
         }
 
@@ -1546,7 +1546,7 @@ struct CmdFlakePrefetch : FlakeCommand, MixJSON
             res["hash"] = hash.to_sri();
             logger->cout(res.dump());
         } else {
-            notice(
+            printNotice(
                 "Downloaded '%s' to '%s' (hash '%s').",
                 lockedRef.to_string(),
                 store->printStorePath(tree.storePath),

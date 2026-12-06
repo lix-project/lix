@@ -42,17 +42,17 @@ struct SearchPathFacts
 };
 
 bool checkPass(const std::string & msg) {
-    notice(ANSI_GREEN "[PASS] " ANSI_NORMAL "%1%", Uncolored(msg));
+    printNotice(ANSI_GREEN "[PASS] " ANSI_NORMAL "%1%", Uncolored(msg));
     return true;
 }
 
 bool checkFail(const std::string & msg) {
-    notice(ANSI_RED "[FAIL] " ANSI_NORMAL "%1%", Uncolored(msg));
+    printNotice(ANSI_RED "[FAIL] " ANSI_NORMAL "%1%", Uncolored(msg));
     return false;
 }
 
 void checkInfo(const std::string & msg) {
-    notice(ANSI_BLUE "[INFO] " ANSI_NORMAL "%1%", Uncolored(msg));
+    printNotice(ANSI_BLUE "[INFO] " ANSI_NORMAL "%1%", Uncolored(msg));
 }
 
 }

@@ -511,7 +511,7 @@ struct Common : InstallableCommand, MixProfile
 
         updateProfile(shellOutPath);
 
-        debug("reading environment file '%s'", strPath);
+        printDebug("reading environment file '%s'", strPath);
 
         return {BuildEnvironment::fromJSON(readFile(store->toRealPath(shellOutPath))), strPath};
     }

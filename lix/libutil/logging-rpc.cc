@@ -309,7 +309,7 @@ try {
                 state = act->result(*type, rpc::to<Logger::Fields>(args.getFields()));
             }
         } else {
-            debug("got unintellegible result message %s", args.toString().flatten().cStr());
+            printDebug("got unintellegible result message %s", args.toString().flatten().cStr());
         }
     } else if (e.isLog()) {
         state = logger->log(
@@ -318,7 +318,7 @@ try {
     } else if (e.isLogEI()) {
         state = logger->logEI(from(e.getLogEI().getInfo()));
     } else {
-        debug("got unintellegible log message %s", e.toString().flatten().cStr());
+        printDebug("got unintellegible log message %s", e.toString().flatten().cStr());
     }
 
     if (state == Logger::BufferState::NeedsFlush) {

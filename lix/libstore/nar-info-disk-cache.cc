@@ -126,7 +126,7 @@ public:
                     (now - std::max(settings.ttlPositiveNarInfoCache.get(), 30 * 24 * 3600U))
                     .exec();
 
-                debug("deleted %d entries from the NAR info disk cache", state->db.getRowsChanged());
+                printDebug("deleted %d entries from the NAR info disk cache", state->db.getRowsChanged());
 
                 state->db.create(
                     "insert or replace into LastPurge(dummy, value) values ('', ?)")

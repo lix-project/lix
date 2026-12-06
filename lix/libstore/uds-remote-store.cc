@@ -100,7 +100,7 @@ static bool tryToConnect(AutoCloseFD & sockFD, const daemon::Protocol & socket)
         if (e.errNo == EACCES || e.errNo == EPERM || e.errNo == ECONNREFUSED || e.errNo == ENOENT
             || e.errNo == ENOTDIR || e.errNo == ENOTSOCK)
         {
-            debug("skipping socket %s: %s", socket.path, strerror(e.errNo));
+            printDebug("skipping socket %s: %s", socket.path, strerror(e.errNo));
             return false;
         } else {
             throw;
@@ -280,7 +280,7 @@ try {
     {
         auto supported = co_await bootstrap.supportedRequest().send();
         auto supportedProtos = supported.getProtocols();
-        debug("remote advertised %s", supported.toString().flatten().cStr());
+        printDebug("remote advertised %s", supported.toString().flatten().cStr());
         if (supportedProtos.size() != 1
             || rpc::to<std::string_view>(supportedProtos[0].getId())
                 != rpc::daemon::UNSTABLE_LEGACY_TUNNELED)
@@ -309,7 +309,7 @@ try {
 
     co_return true;
 } catch (std::exception & e) { // NOLINT(lix-foreign-exceptions): just fall back to legacy for now
-    debug("rpc connection failed: %s", e.what());
+    printDebug("rpc connection failed: %s", e.what());
     co_return false;
 } catch (...) {
     co_return result::current_exception();

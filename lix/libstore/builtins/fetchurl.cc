@@ -44,7 +44,7 @@ void BuiltinFetchurl::run(AsyncIoRoot & aio)
                 fetch(aio, fmt("%s%s/%s", hashedMirror, hash->type, base16Encode(*hash)));
                 return;
             } catch (Error & e) {
-                debug("%1%", Uncolored(e.what()));
+                printDebug("%1%", Uncolored(e.what()));
             }
         }
     }

@@ -79,9 +79,9 @@ try {
     if (const auto parseResult = to_std(rust::lix::fetchers::git::LsRemoteRefLine::try_from(line_rs).ok())) {
         auto target = to_std_string(parseResult->target.as_str());
         if (rust::lix::fetchers::git::Kind::Object::check(parseResult->kind)) {
-            debug("resolved HEAD rev '%s' for repo '%s'", target, path);
+            printDebug("resolved HEAD rev '%s' for repo '%s'", target, path);
         } else {
-            debug("resolved HEAD ref '%s' for repo '%s'", target, path);
+            printDebug("resolved HEAD ref '%s' for repo '%s'", target, path);
         }
         co_return to_std_string(parseResult->target.as_str());
     }
@@ -128,7 +128,7 @@ try {
             *cachedRef != gitInitialBranch &&
             isCacheFileWithinTtl(headRefFile, std::chrono::file_clock::now()))
         {
-            debug("using cached HEAD ref '%s' for repo '%s'", *cachedRef, actualUrl);
+            printDebug("using cached HEAD ref '%s' for repo '%s'", *cachedRef, actualUrl);
             co_return cachedRef;
         }
     }
@@ -402,7 +402,7 @@ try {
 
     co_return *opt;
 } catch (ExecError & e) {
-    debug("could not detect object format for '%s': %s", url, e.what());
+    printDebug("could not detect object format for '%s': %s", url, e.what());
     co_return std::nullopt;
 } catch (...) {
     co_return result::current_exception();

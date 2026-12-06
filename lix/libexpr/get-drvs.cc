@@ -497,7 +497,7 @@ static void getDerivations(EvalState & state, Value & vIn, PosIdx pos,
        bound to the attribute with the "lower" name should take
        precedence). */
     for (auto & attr : v.attrs()->lexicographicOrder(state.ctx.symbols)) {
-        debug("evaluating attribute '%1%'", state.ctx.symbols[attr->name]);
+        printDebug("evaluating attribute '%1%'", state.ctx.symbols[attr->name]);
         // FIXME: only consider attrs with identifier-like names?? Why???
         if (!std::regex_match(std::string(state.ctx.symbols[attr->name]), attrRegex)) {
             continue;

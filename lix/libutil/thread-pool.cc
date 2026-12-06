@@ -14,7 +14,7 @@ ThreadPool::ThreadPool(const char * name, size_t _maxThreads)
         if (!maxThreads) maxThreads = 1;
     }
 
-    debug("starting pool of %d threads", maxThreads);
+    printDebug("starting pool of %d threads", maxThreads);
 }
 
 ThreadPool::~ThreadPool()
@@ -33,7 +33,7 @@ void ThreadPool::shutdown()
 
     if (workers.empty()) return;
 
-    debug("reaping %d worker threads", workers.size());
+    printDebug("reaping %d worker threads", workers.size());
 
     work.notify_all();
 

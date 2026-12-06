@@ -64,7 +64,7 @@ bool pathExists(const fs::path & path)
 
 void bindPath(const fs::path & source, const fs::path & target, bool optional = false)
 {
-    debug("bind mounting %1% to %2%", source, target);
+    printDebug("bind mounting %1% to %2%", source, target);
 
     auto bindMount = [&]() {
         if (mount(source.c_str(), target.c_str(), "", MS_BIND | MS_REC, 0) == -1) {

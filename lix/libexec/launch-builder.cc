@@ -91,7 +91,7 @@ static void closeExtraFDs()
         for (auto & s : std::filesystem::directory_iterator("/proc/self/fd")) {
             auto fd = std::stoi(s.path().filename().c_str());
             if (fd > MAX_KEPT_FD) {
-                debug("closing leaked FD %d", fd);
+                printDebug("closing leaked FD %d", fd);
                 close(fd);
             }
         }

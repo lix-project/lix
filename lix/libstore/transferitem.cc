@@ -340,7 +340,7 @@ try {
                 if (std::smatch match; std::regex_match(value, match, linkRegex)) {
                     result.immutableUrl = match.str(1);
                 } else {
-                    debug("got invalid link header '%s'", value);
+                    printDebug("got invalid link header '%s'", value);
                 }
             }
         }
@@ -395,7 +395,7 @@ int TransferItem::debugCallback(
 )
 {
     if (type == CURLINFO_TEXT) {
-        vomit("curl: %s", chomp(std::string(data, size)));
+        printVomit("curl: %s", chomp(std::string(data, size)));
     }
     return 0;
 }
@@ -406,7 +406,7 @@ void TransferItem::finish(CURLcode code)
 
     maybeFinishSetup();
 
-    debug(
+    printDebug(
         "finished %s of '%s'; curl status = %d, HTTP status = %d, body = %d bytes",
         verb(),
         uri,

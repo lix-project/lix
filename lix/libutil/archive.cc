@@ -141,7 +141,7 @@ static nar::Entry list(Path path, time_t & mtime, PathFilter & filter, bool retu
                     std::string name(i.name);
                     size_t pos = i.name.find(caseHackSuffix);
                     if (pos != std::string::npos) {
-                        debug("removing case hack suffix from '%1%'", path + "/" + i.name);
+                        printDebug("removing case hack suffix from '%1%'", path + "/" + i.name);
                         name.erase(pos);
                     }
                     if (!unhacked.emplace(name, i.name).second)
@@ -1016,7 +1016,7 @@ private:
         if (this->useCaseHack) {
             auto i = caseHackNames.find(name);
             if (i != caseHackNames.end()) {
-                debug("case collision between '%1%' and '%2%'", i->first, name);
+                printDebug("case collision between '%1%' and '%2%'", i->first, name);
                 auto name2 = name;
                 name2 += caseHackSuffix;
                 name2 += std::to_string(++i->second);

@@ -261,7 +261,7 @@ try {
                 co_return SourcePath(CanonPath(state.store->toRealPath(storePath)));
             } catch (FileTransferError & e) {
                 downloadErrors.push_back(e.what());
-                debug("failed to download pseudo-url: '%s': %s", url, e.msg());
+                printDebug("failed to download pseudo-url: '%s': %s", url, e.msg());
             }
         }
 

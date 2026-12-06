@@ -58,7 +58,7 @@ static void traceSQL(void * x, const char * sql)
     //   so that we're quite unambiguous without escaping anything
     // notice instead of trace:
     //   so that this can be enabled without getting the firehose in our face.
-    notice("SQL<[%1%]>", sql);
+    printNotice("SQL<[%1%]>", sql);
 };
 
 SQLite::SQLite(const Path & path, SQLiteOpenMode mode)

@@ -225,7 +225,7 @@ void ConfigFile::apply()
         }
 
         if (trusted) {
-            debug("accepting trusted flake configuration setting '%s'", name);
+            printDebug("accepting trusted flake configuration setting '%s'", name);
             globalConfig.set(name, valueS);
         } else {
             printTaggedWarning(

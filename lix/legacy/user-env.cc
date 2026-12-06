@@ -28,7 +28,7 @@ bool createUserEnv(EvalState & state, DrvInfos & elems,
         if (auto drvPath = i.queryDrvPath(state))
             drvsToBuild.push_back({*drvPath});
 
-    debug("building user environment dependencies");
+    printDebug("building user environment dependencies");
     state.aio.blockOn(
         require<BuildStore>(*state.ctx.store)
             .buildPaths(toDerivedPaths(drvsToBuild), state.ctx.repair ? bmRepair : bmNormal)
@@ -120,7 +120,7 @@ bool createUserEnv(EvalState & state, DrvInfos & elems,
     Value topLevel{NewValueAs::app, state.ctx.mem, envBuilder, args};
 
     /* Evaluate it. */
-    debug("evaluating user environment builder");
+    printDebug("evaluating user environment builder");
     state.forceValue(topLevel, noPos);
     NixStringContext context;
     const Attr & aDrvPath(*topLevel.attrs()->get(state.ctx.symbols.sym_drvPath));
@@ -129,7 +129,7 @@ bool createUserEnv(EvalState & state, DrvInfos & elems,
     auto topLevelOut = state.coerceToStorePath(aOutPath.pos, aOutPath.value, context, "");
 
     /* Realise the resulting store expression. */
-    debug("building user environment");
+    printDebug("building user environment");
     std::vector<StorePathWithOutputs> topLevelDrvs;
     topLevelDrvs.push_back({topLevelDrv});
     state.aio.blockOn(
@@ -149,7 +149,7 @@ bool createUserEnv(EvalState & state, DrvInfos & elems,
             return false;
         }
 
-        debug("switching to new user environment");
+        printDebug("switching to new user environment");
         Path generation = state.aio.blockOn(createGeneration(*store2, profile, topLevelOut));
         switchLink(profile, generation);
     }

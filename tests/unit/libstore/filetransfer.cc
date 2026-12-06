@@ -132,7 +132,7 @@ serveHTTP(std::vector<Reply> replies)
                         while (!bit.empty()) {
                             auto written = ::send(conn.get(), bit.data(), bit.size(), MSG_NOSIGNAL);
                             if (written < 0) {
-                                debug("send() failed: %s", strerror(errno));
+                                printDebug("send() failed: %s", strerror(errno));
                                 return false;
                             }
                             bit.remove_prefix(written);
@@ -149,7 +149,7 @@ serveHTTP(std::vector<Reply> replies)
                     while (true) {
                         char c;
                         if (recv(conn.get(), &c, 1, MSG_NOSIGNAL) != 1) {
-                            debug("recv() failed for headers: %s", strerror(errno));
+                            printDebug("recv() failed for headers: %s", strerror(errno));
                             return;
                         }
                         requestWithHeaders += c;
@@ -158,7 +158,7 @@ serveHTTP(std::vector<Reply> replies)
                             break;
                         }
                     }
-                    debug("got request:\n%s", requestWithHeaders);
+                    printDebug("got request:\n%s", requestWithHeaders);
                     for (auto & expected : reply.expectedHeaders) {
                         ASSERT_TRUE(requestWithHeaders.contains(fmt("%s\r\n", expected)));
                     }
@@ -184,7 +184,7 @@ serveHTTP(std::vector<Reply> replies)
                         case 1:
                             continue; // connection still held open by remote
                         default:
-                            debug("recv() failed: %s", strerror(errno));
+                            printDebug("recv() failed: %s", strerror(errno));
                             return;
                         }
                     }

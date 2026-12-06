@@ -675,7 +675,7 @@ BinaryCacheStore::getBuildLogExact(const StorePath & path)
 try {
     auto logPath = "log/" + std::string(baseNameOf(printStorePath(path)));
 
-    debug("fetching build log from binary cache '%s/%s'", getUri(), logPath);
+    printDebug("fetching build log from binary cache '%s/%s'", getUri(), logPath);
 
     co_return TRY_AWAIT(getFileContents(logPath));
 } catch (...) {

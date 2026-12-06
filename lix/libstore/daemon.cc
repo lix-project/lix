@@ -530,7 +530,7 @@ static void performOp(
         if (auto gcStore = dynamic_cast<GcStore *>(&*store)) {
             aio.blockOn(gcStore->addTempRoot(path));
         } else {
-            debug("not creating temporary root, store doesn't support GC");
+            printDebug("not creating temporary root, store doesn't support GC");
         }
         logger->stopWork();
         to << 1;
@@ -841,7 +841,7 @@ static void processLegacyRequests(
 
         opCount++;
 
-        debug("performing daemon worker op: %d", op);
+        printDebug("performing daemon worker op: %d", op);
 
         try {
             KJ_DEFER(aio.blockOn(logger->flush()));
@@ -1031,7 +1031,7 @@ struct LegacyProtocolImpl final : LegacyProtocol::Server
                 TRY_AWAIT(gcStore->addTempRoot(path));
             } else {
                 // legacy compat. we should probably not be doing this, but it's fine for xp-1
-                debug("not creating temporary root, store doesn't support GC");
+                printDebug("not creating temporary root, store doesn't support GC");
             }
         });
     }

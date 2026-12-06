@@ -1004,7 +1004,7 @@ try {
                     KJ_IF_MAYBE (msg, co_await capnp::tryReadMessage(*setupParent)) {
                         auto response = (*msg)->getRoot<build::SetupResponse>();
                         if (response.isLogLine()) {
-                            debug(
+                            printDebug(
                                 "sandbox setup: %1%",
                                 Uncolored(rpc::to<std::string_view>(response.getLogLine()))
                             );
@@ -1123,7 +1123,7 @@ void LocalDerivationGoal::setupConfiguredCertificateAuthority()
 #error "Your platform has no known behavior under `useChroot` flag"
 #endif
                                     : tmpDir;
-            debug(
+            printDebug(
                 "rendering visible configured CA '%s' in the builder (prefix directory: '%s')",
                 settings.caFile,
                 prefix
@@ -1406,9 +1406,11 @@ try {
 
         StorePathSet references;
         if (discardReferences)
-            debug("discarding references of output '%s'", outputName);
+            printDebug("discarding references of output '%s'", outputName);
         else {
-            debug("scanning for references for output '%s' in temp location '%s'", outputName, actualPath);
+            printDebug(
+                "scanning for references for output '%s' in temp location '%s'", outputName, actualPath
+            );
 
             /* Pass blank Sink as we are not ready to hash data at this stage. */
             NullSink blank;
@@ -1547,7 +1549,7 @@ try {
         auto rewriteOutput = [&](const StringMap & rewrites) {
             /* Apply hash rewriting if necessary. */
             if (!rewrites.empty()) {
-                debug("rewriting hashes in '%1%'; cross fingers", actualPath);
+                printDebug("rewriting hashes in '%1%'; cross fingers", actualPath);
 
                 GeneratorSource dump{dumpPath(actualPath)};
                 RewritingSource rewritten(rewrites, dump);
@@ -1832,9 +1834,9 @@ try {
         /* For debugging, print out the referenced and unreferenced paths. */
         for (auto & i : inputPaths) {
             if (references.count(i))
-                debug("referenced input: '%1%'", worker.store.printStorePath(i));
+                printDebug("referenced input: '%1%'", worker.store.printStorePath(i));
             else
-                debug("unreferenced input: '%1%'", worker.store.printStorePath(i));
+                printDebug("unreferenced input: '%1%'", worker.store.printStorePath(i));
         }
 
         // FIXME: combine with scanForReferences()

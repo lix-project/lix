@@ -273,7 +273,7 @@ StringSet Settings::getDefaultExtraPlatforms()
                 extraPlatforms.insert("x86_64-darwin");
             }
         } catch (ExecError & e) {
-            debug("could not run /usr/bin/arch, not adding x86_64: %s", e.msg());
+            printDebug("could not run /usr/bin/arch, not adding x86_64: %s", e.msg());
         }
     }
 #endif

@@ -344,7 +344,7 @@ EvalCache::EvalCache(
 Value & EvalCache::getRootValue(EvalState & state)
 {
     if (!value) {
-        debug("getting root value");
+        printDebug("getting root value");
         value = allocRootValue(rootLoader(state));
     }
     return *value;
@@ -423,14 +423,14 @@ std::string AttrCursor::getAttrPathStr(EvalState & state, std::string_view name)
 
 Value & AttrCursor::forceValue(EvalState & state)
 {
-    debug("evaluating uncached attribute '%s'", getAttrPathStr(state));
+    printDebug("evaluating uncached attribute '%s'", getAttrPathStr(state));
 
     auto & v = getValue(state);
 
     try {
         state.forceValue(v, noPos);
     } catch (EvalError &) {
-        debug("setting '%s' to failed", getAttrPathStr(state));
+        printDebug("setting '%s' to failed", getAttrPathStr(state));
         if (root->db)
             cachedValue = {root->db->setFailed(getKey()), failed_t()};
         throw;
@@ -482,7 +482,7 @@ std::shared_ptr<AttrCursor> AttrCursor::maybeGetAttr(EvalState & state, const st
                     if (std::get_if<missing_t>(&attr->second))
                         return nullptr;
                     else if (std::get_if<failed_t>(&attr->second)) {
-                        debug("reevaluating failed cached attribute '%s'", getAttrPathStr(state, name));
+                        printDebug("reevaluating failed cached attribute '%s'", getAttrPathStr(state, name));
                     } else
                         return std::make_shared<AttrCursor>(root,
                             std::make_pair(shared_from_this(), name), nullptr, std::move(attr));
@@ -553,7 +553,7 @@ std::string AttrCursor::getString(EvalState & state)
             cachedValue = root->db->getAttr(getKey());
         if (cachedValue && !std::get_if<placeholder_t>(&cachedValue->second)) {
             if (auto s = std::get_if<string_t>(&cachedValue->second)) {
-                debug("using cached string attribute '%s'", getAttrPathStr(state));
+                printDebug("using cached string attribute '%s'", getAttrPathStr(state));
                 return s->first;
             } else
                 state.ctx.errors.make<TypeError>("'%s' is not a string", getAttrPathStr(state)).debugThrow();
@@ -595,7 +595,7 @@ string_t AttrCursor::getStringWithContext(EvalState & state)
                     }
                 }
                 if (valid) {
-                    debug("using cached string attribute '%s'", getAttrPathStr(state));
+                    printDebug("using cached string attribute '%s'", getAttrPathStr(state));
                     return *s;
                 }
             } else
@@ -623,7 +623,7 @@ bool AttrCursor::getBool(EvalState & state)
             cachedValue = root->db->getAttr(getKey());
         if (cachedValue && !std::get_if<placeholder_t>(&cachedValue->second)) {
             if (auto b = std::get_if<bool>(&cachedValue->second)) {
-                debug("using cached Boolean attribute '%s'", getAttrPathStr(state));
+                printDebug("using cached Boolean attribute '%s'", getAttrPathStr(state));
                 return *b;
             } else
                 state.ctx.errors.make<TypeError>("'%s' is not a Boolean", getAttrPathStr(state)).debugThrow();
@@ -645,7 +645,7 @@ NixInt AttrCursor::getInt(EvalState & state)
             cachedValue = root->db->getAttr(getKey());
         if (cachedValue && !std::get_if<placeholder_t>(&cachedValue->second)) {
             if (auto i = std::get_if<int_t>(&cachedValue->second)) {
-                debug("using cached integer attribute '%s'", getAttrPathStr(state));
+                printDebug("using cached integer attribute '%s'", getAttrPathStr(state));
                 return i->x;
             } else
                 state.ctx.errors.make<TypeError>("'%s' is not an integer", getAttrPathStr(state)).debugThrow();
@@ -667,14 +667,14 @@ std::vector<std::string> AttrCursor::getListOfStrings(EvalState & state)
             cachedValue = root->db->getAttr(getKey());
         if (cachedValue && !std::get_if<placeholder_t>(&cachedValue->second)) {
             if (auto l = std::get_if<std::vector<std::string>>(&cachedValue->second)) {
-                debug("using cached list of strings attribute '%s'", getAttrPathStr(state));
+                printDebug("using cached list of strings attribute '%s'", getAttrPathStr(state));
                 return *l;
             } else
                 state.ctx.errors.make<TypeError>("'%s' is not a list of strings", getAttrPathStr(state)).debugThrow();
         }
     }
 
-    debug("evaluating uncached attribute '%s'", getAttrPathStr(state));
+    printDebug("evaluating uncached attribute '%s'", getAttrPathStr(state));
 
     auto & v = getValue(state);
     state.forceValue(v, noPos);
@@ -704,7 +704,7 @@ std::vector<std::string> AttrCursor::getAttrs(EvalState & state)
             cachedValue = root->db->getAttr(getKey());
         if (cachedValue && !std::get_if<placeholder_t>(&cachedValue->second)) {
             if (auto attrs = std::get_if<fullattr_t>(&cachedValue->second)) {
-                debug("using cached attrset attribute '%s'", getAttrPathStr(state));
+                printDebug("using cached attrset attribute '%s'", getAttrPathStr(state));
                 return attrs->p;
             } else
                 state.ctx.errors.make<TypeError>("'%s' is not an attribute set", getAttrPathStr(state)).debugThrow();

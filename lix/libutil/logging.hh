@@ -505,12 +505,12 @@ extern LoggerSettings loggerSettings;
 
 #define printWarning(fs, args...) printMsg(::nix::lvlWarn, fs, ##args)
 #define printError(fs, args...) printMsg(::nix::lvlError, fs, ##args)
-#define notice(fs, args...) printMsg(::nix::lvlNotice, fs, ##args)
+#define printNotice(fs, args...) printMsg(::nix::lvlNotice, fs, ##args)
 #define printInfo(fs, args...) printMsg(::nix::lvlInfo, fs, ##args)
 #define printTalkative(fs, args...) printMsg(::nix::lvlTalkative, fs, ##args)
 #define printChatty(fs, args...) printMsg(::nix::lvlChatty, fs, ##args)
-#define debug(fs, args...) printMsg(::nix::lvlDebug, fs, ##args)
-#define vomit(fs, args...) printMsg(::nix::lvlVomit, fs, ##args)
+#define printDebug(fs, args...) printMsg(::nix::lvlDebug, fs, ##args)
+#define printVomit(fs, args...) printMsg(::nix::lvlVomit, fs, ##args)
 
 #define printTaggedWarning(fs, args...) \
     printWarning(ANSI_WARNING "warning:" ANSI_NORMAL " " fs, ##args)

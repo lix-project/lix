@@ -48,7 +48,7 @@ struct MakeReadOnly
 
 LocalStore::InodeHash LocalStore::loadInodeHash()
 {
-    debug("loading hash inodes in memory");
+    printDebug("loading hash inodes in memory");
     InodeHash inodeHash;
 
     AutoCloseDir dir(sys::opendir(linksDir));
@@ -80,7 +80,7 @@ Strings LocalStore::readDirectoryIgnoringInodes(const Path & path, const InodeHa
         checkInterrupt();
 
         if (inodeHash.count(dirent->d_ino)) {
-            debug("'%1%' is already linked", dirent->d_name);
+            printDebug("'%1%' is already linked", dirent->d_name);
             continue;
         }
 
@@ -110,7 +110,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
     // NOLINTNEXTLINE(lix-foreign-exceptions): static regex
     if (std::regex_search(path, std::regex("\\.app/Contents/.+$")))
     {
-        debug("'%1%' is not allowed to be linked in macOS", path);
+        printDebug("'%1%' is not allowed to be linked in macOS", path);
         return std::nullopt;
     }
 #endif
@@ -142,7 +142,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
 
     /* This can still happen on top-level files. */
     if (st.st_nlink > 1 && state.inodeHash.count(st.st_ino)) {
-        debug("'%s' is already linked, with %d other file(s)", path, st.st_nlink - 2);
+        printDebug("'%s' is already linked, with %d other file(s)", path, st.st_nlink - 2);
         return std::nullopt;
     }
 
@@ -156,7 +156,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
        contents of the symlink (i.e. the result of readlink()), not
        the contents of the target (which may not even exist). */
     Hash hash = hashPath(HashType::SHA256, path).first;
-    debug("'%1%' has hash '%2%'", path, hash.to_base32());
+    printDebug("'%1%' has hash '%2%'", path, hash.to_base32());
 
     /* Check if this is a known hash. */
     Path linkPath = linksDir + "/" + base32Encode(hash);
@@ -210,7 +210,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
     /* Yes!  We've seen a file with the same contents.  Replace the
        current file with a hard link to that file. */
     if (st.st_ino == stLinkOpt->st_ino) {
-        debug("'%1%' is already linked to '%2%'", path, linkPath);
+        printDebug("'%1%' is already linked to '%2%'", path, linkPath);
         return std::nullopt;
     }
 
@@ -253,7 +253,7 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
                rather than on the original link.  (Probably it
                temporarily increases the st_nlink field before
                decreasing it again.) */
-            debug("'%s' has reached maximum number of links", linkPath);
+            printDebug("'%s' has reached maximum number of links", linkPath);
             return std::nullopt;
         }
         throw;

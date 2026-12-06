@@ -52,7 +52,7 @@ void ClientSettings::apply(TrustedFlag trusted)
                 if (parseFeatures(tokenizeString<StringSet>(value))
                     != experimentalFeatureSettings.experimentalFeatures.get())
                 {
-                    debug("Ignoring the client-specified experimental features");
+                    printDebug("Ignoring the client-specified experimental features");
                 }
             } else if (name == settings.pluginFiles.name) {
                 if (tokenizeString<Paths>(value) != settings.pluginFiles.get()) {

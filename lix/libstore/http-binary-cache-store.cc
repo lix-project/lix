@@ -93,7 +93,7 @@ void HttpBinaryCacheStore::checkEnabled()
     }
     if (std::chrono::steady_clock::now() > state->disabledUntil) {
         state->enabled = true;
-        debug("re-enabling binary cache '%s'", getUri());
+        printDebug("re-enabling binary cache '%s'", getUri());
         return;
     }
     throw SubstituterDisabled("substituter '%s' is disabled", getUri());

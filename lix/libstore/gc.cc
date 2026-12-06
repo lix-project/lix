@@ -119,7 +119,7 @@ void LocalStore::createTempRootsFile()
                 throw SysError("moving lock file '%1%'", tmp);
             }
         } else {
-            debug("acquired write lock on '%s'", fnTempRoots);
+            printDebug("acquired write lock on '%s'", fnTempRoots);
             *fdTempRoots = std::move(fd);
             break;
         }
@@ -130,8 +130,11 @@ void LocalStore::createTempRootsFile()
 kj::Promise<Result<void>> LocalStore::addTempRoot(const StorePath & path)
 try {
     if (config().readOnly) {
-      debug("Read-only store doesn't support creating lock files for temp roots, but nothing can be deleted anyways.");
-      co_return result::success();
+        printDebug(
+            "Read-only store doesn't support creating lock files for temp roots, but nothing can be deleted "
+            "anyways."
+        );
+        co_return result::success();
     }
 
     createTempRootsFile();
@@ -158,7 +161,7 @@ try {
 
         if (!*fdRootsSocket) {
             auto socketPath = config().stateDir.get() + gcSocketPath;
-            debug("connecting to '%s'", socketPath);
+            printDebug("connecting to '%s'", socketPath);
             *fdRootsSocket = createUnixDomainSocket();
             try {
                 nix::connect(fdRootsSocket->get(), socketPath);
@@ -166,7 +169,7 @@ try {
                 /* The garbage collector may have exited or not
                    created the socket yet, so we need to restart. */
                 if (e.errNo == ECONNREFUSED || e.errNo == ENOENT) {
-                    debug("GC socket connection refused: %s", e.msg());
+                    printDebug("GC socket connection refused: %s", e.msg());
                     fdRootsSocket->close();
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
                     goto restart;
@@ -176,23 +179,23 @@ try {
         }
 
         try {
-            debug("sending GC root '%s'", printStorePath(path));
+            printDebug("sending GC root '%s'", printStorePath(path));
             writeFull(fdRootsSocket->get(), printStorePath(path) + "\n", false);
             char c;
             readFull(fdRootsSocket->get(), &c, 1);
             assert(c == '1');
-            debug("got ack for GC root '%s'", printStorePath(path));
+            printDebug("got ack for GC root '%s'", printStorePath(path));
         } catch (SysError & e) {
             /* The garbage collector may have exited, so we need to
                restart. */
             if (e.errNo == EPIPE || e.errNo == ECONNRESET) {
-                debug("GC socket disconnected");
+                printDebug("GC socket disconnected");
                 fdRootsSocket->close();
                 goto restart;
             }
             throw;
         } catch (EndOfFile & e) {
-            debug("GC socket disconnected");
+            printDebug("GC socket disconnected");
             fdRootsSocket->close();
             goto restart;
         }
@@ -225,7 +228,7 @@ void LocalStore::findTempRoots(Roots & tempRoots, bool censor)
 
         pid_t pid = std::stoi(i.name);
 
-        debug("reading temporary root file '%1%'", path);
+        printDebug("reading temporary root file '%1%'", path);
         AutoCloseFD fd(sys::open(path, O_CLOEXEC | O_RDWR, 0666));
         if (!fd) {
             /* It's okay if the file has disappeared. */
@@ -251,7 +254,7 @@ void LocalStore::findTempRoots(Roots & tempRoots, bool censor)
 
         while ((end = contents.find((char) 0, pos)) != std::string::npos) {
             Path root(contents, pos, end - pos);
-            debug("got temporary root '%s'", root);
+            printDebug("got temporary root '%s'", root);
             tempRoots[parseStorePath(root)].emplace(censor ? censored : fmt("{temp:%d}", pid));
             pos = end + 1;
         }
@@ -396,7 +399,7 @@ try {
         try {
             auto path = toStorePath(target).first;
             if (!TRY_AWAIT(isValidPath(path))) continue;
-            debug("got additional root '%1%'", printStorePath(path));
+            printDebug("got additional root '%1%'", printStorePath(path));
             if (censor)
                 roots[path].insert(censored);
             else
@@ -507,11 +510,13 @@ void GCOperation::runServerThread()
     Sync<std::map<int, std::thread>> connections;
 
     Finally cleanup([&]() {
-        debug("GC roots server shutting down");
+        printDebug("GC roots server shutting down");
         fdServer.close();
         while (true) {
             auto item = remove_begin(*connections.lock());
-            if (!item) break;
+            if (!item) {
+                break;
+            }
             auto & [fd, thread] = *item;
             shutdown(fd, SHUT_RDWR);
             thread.join();
@@ -535,7 +540,7 @@ void GCOperation::runServerThread()
             AutoCloseFD fdClient{accept(fdServer.get(), nullptr, nullptr)};
             if (!fdClient) continue;
 
-            debug("GC roots server accepted new client");
+            printDebug("GC roots server accepted new client");
 
             /* Process the connection in a separate thread. */
             auto fdClient_ = fdClient.get();
@@ -564,7 +569,7 @@ void GCOperation::runServerThread()
                         auto path = readLine(fdClient.get());
                         auto storePath = store.maybeParseStorePath(path);
                         if (storePath) {
-                            debug("got new GC root '%s'", path);
+                            printDebug("got new GC root '%s'", path);
                             auto hashPart = std::string(storePath->hashPart());
                             auto shared(_shared.lock());
                             shared->tempRoots.insert(hashPart);
@@ -577,14 +582,14 @@ void GCOperation::runServerThread()
                                FD for this so we don't block the
                                poll loop. */
                             while (shared->pending == hashPart) {
-                                debug("synchronising with deletion of path '%s'", path);
+                                printDebug("synchronising with deletion of path '%s'", path);
                                 shared.wait(wakeup);
                             }
                         } else
                             printError("received garbage instead of a root from client");
                         writeFull(fdClient.get(), "1", false);
                     } catch (Error & e) {
-                        debug("reading GC root from client: %s", e.msg());
+                        printDebug("reading GC root from client: %s", e.msg());
                         break;
                     }
                 }
@@ -677,7 +682,7 @@ try {
         if (baseName.find("tmp-", 0) == 0) {
             AutoCloseFD tmpDirFd{sys::open(realPath, O_RDONLY | O_DIRECTORY)};
             if (tmpDirFd.get() == -1 || !tryLockFile(tmpDirFd.get(), ltWrite)) {
-                debug("skipping locked tempdir '%s'", realPath);
+                printDebug("skipping locked tempdir '%s'", realPath);
                 return;
             }
         }
@@ -755,13 +760,13 @@ try {
 
                 /* If this is a root, bail out. */
                 if (roots.count(*path)) {
-                    debug("cannot delete '%s' because it's a root", printStorePath(*path));
+                    printDebug("cannot delete '%s' because it's a root", printStorePath(*path));
                     TRY_AWAIT(markAlive());
                     co_return result::success();
                 }
 
                 if (!gcServer.markPendingIfPresent(std::string(path->hashPart()))) {
-                    debug("cannot delete '%s' because it's a temporary root", printStorePath(*path));
+                    printDebug("cannot delete '%s' because it's a temporary root", printStorePath(*path));
                     TRY_AWAIT(markAlive());
                     co_return result::success();
                 }
@@ -978,7 +983,7 @@ try {
         state->gcWaiters.push_back(std::move(pfp.fulfiller));
 
         if (state->gcRunning) {
-            debug("waiting for auto-GC to finish");
+            printDebug("waiting for auto-GC to finish");
             goto sync;
         }
 

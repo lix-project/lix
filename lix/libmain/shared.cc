@@ -449,20 +449,18 @@ PrintFreed::~PrintFreed()
 
     switch (action) {
     case GCOptions::gcReturnLive: {
-        notice("%1% store paths would be kept\n", results.paths.size());
+        printNotice("%1% store paths would be kept\n", results.paths.size());
         break;
     }
     case GCOptions::gcReturnDead: {
-        notice("%1% store paths would be deleted\n", results.paths.size());
+        printNotice("%1% store paths would be deleted\n", results.paths.size());
         break;
     }
     case GCOptions::gcDeleteDead:
     case GCOptions::gcDeleteSpecific:
     case GCOptions::gcTryDeleteSpecific: {
-        notice(
-            "%1% store paths deleted, %2% freed\n",
-            results.paths.size(),
-            showBytes(results.bytesFreed)
+        printNotice(
+            "%1% store paths deleted, %2% freed\n", results.paths.size(), showBytes(results.bytesFreed)
         );
         break;
     }

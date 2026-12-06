@@ -342,7 +342,7 @@ struct CmdStorePrefetchFile : StoreCommand, MixJSON
             res["hash"] = hash.to_sri();
             logger->cout(res.dump());
         } else {
-            notice(
+            printNotice(
                 "Downloaded '%s' to '%s' (hash '%s').", url, store->printStorePath(storePath), hash.to_sri()
             );
         }

@@ -234,8 +234,8 @@ void LocalStore::initDB(DBState & state)
     if (curSchema == 0 && pathExists(dbPath())) {
         throw Error("store corruption detected (schema version file broken)");
     } else if (config_.readOnly && curSchema < nixSchemaVersion) {
-        debug("current schema version: %d", curSchema);
-        debug("supported schema version: %d", nixSchemaVersion);
+        printDebug("current schema version: %d", curSchema);
+        printDebug("supported schema version: %d", nixSchemaVersion);
         throw Error("database schema needs migrating, but this cannot be done in read-only mode");
     }
 
@@ -1070,7 +1070,7 @@ try {
    there are no referrers. */
 kj::Promise<Result<void>> LocalStore::invalidatePath(DBState & state, const StorePath & path)
 try {
-    debug("invalidating path '%s'", toRealPath(printStorePath(path)));
+    printDebug("invalidating path '%s'", toRealPath(printStorePath(path)));
 
     state.stmts->InvalidatePath.use()(printStorePath(path)).exec();
 

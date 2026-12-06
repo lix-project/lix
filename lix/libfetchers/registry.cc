@@ -244,7 +244,7 @@ try {
     if (!input.isDirect())
         throw Error("cannot find flake '%s' in the flake registries", input.to_string());
 
-    debug("looked up '%s' -> '%s'", _input.to_string(), input.to_string());
+    printDebug("looked up '%s' -> '%s'", _input.to_string(), input.to_string());
 
     co_return {input, extraAttrs};
 } catch (...) {

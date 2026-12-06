@@ -103,7 +103,7 @@ class AwsLogger : public Aws::Utils::Logging::FormattedLogSystem
         {
             return;
         }
-        debug("AWS: %s", chomp(statement));
+        printDebug("AWS: %s", chomp(statement));
     }
 
     void Flush() override {}
@@ -216,7 +216,7 @@ ref<Aws::Client::ClientConfiguration> S3Helper::makeConfig(
 kj::Promise<Result<S3Helper::FileTransferResult>>
 S3Helper::getObject(const std::string & bucketName, const std::string & key)
 try {
-    debug("fetching 's3://%s/%s'...", bucketName, key);
+    printDebug("fetching 's3://%s/%s'...", bucketName, key);
 
     auto request =
         Aws::S3::Model::GetObjectRequest()
@@ -523,10 +523,12 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
                     [](const TransferManager * transferManager,
                        const std::shared_ptr<const TransferHandle> & transferHandle) {
                         // FIXME: find a way to properly abort the multipart upload.
-                        debug("upload progress ('%s'): '%d' of '%d' bytes",
+                        printDebug(
+                            "upload progress ('%s'): '%d' of '%d' bytes",
                             transferHandle->GetKey(),
                             transferHandle->GetBytesTransferred(),
-                            transferHandle->GetBytesTotalSize());
+                            transferHandle->GetBytesTotalSize()
+                        );
 
                         notifyIfTransferFinished(transferHandle);
                     };
@@ -534,7 +536,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
                 transferConfig.transferStatusUpdatedCallback =
                     [](const TransferManager * transferManager,
                        const std::shared_ptr<const TransferHandle> & transferHandle) {
-                        debug(
+                        printDebug(
                             "transfer ('%s') status updated to '%s'",
                             transferHandle->GetKey(),
                             transferHandle->GetStatus()
@@ -684,7 +686,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
         std::string marker;
 
         do {
-            debug("listing bucket 's3://%s' from key '%s'...", bucketName, marker);
+            printDebug("listing bucket 's3://%s' from key '%s'...", bucketName, marker);
 
             auto pfp = kj::newPromiseAndCrossThreadFulfiller<Aws::S3::Model::ListObjectsOutcome>();
             s3Helper.client->ListObjectsAsync(
@@ -705,8 +707,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
 
             auto & contents = res.GetContents();
 
-            debug("got %d keys, next marker '%s'",
-                contents.size(), res.GetNextMarker());
+            printDebug("got %d keys, next marker '%s'", contents.size(), res.GetNextMarker());
 
             for (auto object : contents) {
                 auto & key = object.GetKey();

@@ -56,7 +56,7 @@ void restoreMountNamespace()
             throw SysError("restoring cwd");
         }
     } catch (Error & e) {
-        debug("%1%", Uncolored(e.msg()));
+        printDebug("%1%", Uncolored(e.msg()));
     }
 #endif
 }
@@ -118,7 +118,7 @@ try {
         } else if (line == "mount-pid") {
             result.mountAndPid = true;
         } else if (line.starts_with("mount-pid")) {
-            debug("mount namespaces do not work on this system: %s", line.substr(9));
+            printDebug("mount namespaces do not work on this system: %s", line.substr(9));
         } else {
             throw Error("unexpected namespace check status: %s", line);
         }

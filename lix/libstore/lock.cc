@@ -61,7 +61,7 @@ struct SimpleUserLock : UserLock
         /* Copy the result of getgrnam. */
         Strings users;
         for (char * * p = gr->gr_mem; *p; ++p) {
-            debug("found build user '%s'", *p);
+            printDebug("found build user '%s'", *p);
             users.push_back(*p);
         }
 
@@ -71,7 +71,7 @@ struct SimpleUserLock : UserLock
         /* Find a user account that isn't currently in use for another
            build. */
         for (auto & i : users) {
-            debug("trying user '%s'", i);
+            printDebug("trying user '%s'", i);
 
             auto pw = sys::getpwnam(i);
             if (!pw) {
@@ -153,7 +153,7 @@ struct AutoUserLock : UserLock
         size_t nrSlots = settings.uidCount / maxIdsPerBuild;
 
         for (size_t i = 0; i < nrSlots; i++) {
-            debug("trying user slot '%d'", i);
+            printDebug("trying user slot '%d'", i);
 
             createDirs(settings.nixStateDir + "/userpool2");
 

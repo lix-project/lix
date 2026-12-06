@@ -163,7 +163,7 @@ void buildProfile(const Path & out, Packages && pkgs)
             addPkg(pkgDir, priorityCounter++);
     }
 
-    debug("created %d symlinks in user environment", state.symlinks);
+    printDebug("created %d symlinks in user environment", state.symlinks);
 }
 
 void builtinBuildenv(const Path & out, const Strings & derivations, const std::string & manifest)

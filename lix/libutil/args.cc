@@ -421,7 +421,7 @@ std::optional<ref<Command>> searchForCustomSubcommand(AsyncIoRoot & aio, const s
 
         try {
             if (isAcceptableLixSubcommandExe(path)) {
-                debug("Found requested external subcommand '%s' in '%s'", command, path);
+                printDebug("Found requested external subcommand '%s' in '%s'", command, path);
                 return make_ref<ExternalCommand>(aio, path);
             }
         } catch (Error & exc) {
@@ -461,7 +461,7 @@ Strings searchForAllAvailableCustomSubcommands(const std::string_view & prefix, 
                         if (filename.starts_with(prefix)) {
                             auto suffix = filename.substr(prefix.size());
 
-                            debug("Found custom subcommand ('%s') '%s'", filename, suffix);
+                            printDebug("Found custom subcommand ('%s') '%s'", filename, suffix);
 
                             commandNames.push_back(suffix);
                         }
@@ -512,7 +512,7 @@ MultiCommand::MultiCommand(const CommandMap & commands_, bool allowExternal)
 
             // If `i` is not found, look into custom subcommands.
             if (it == commands.end()) {
-                debug("looking for %s", s);
+                printDebug("looking for %s", s);
                 auto possibleNewSubcommand = searchForCustomSubcommand(aio(), s, ExternalCommand::lixExternalPrefix, customCommandSearchPaths);
 
                 if (possibleNewSubcommand) {
@@ -542,7 +542,7 @@ MultiCommand::MultiCommand(const CommandMap & commands_, bool allowExternal)
             }
 
             if (isExternalSubcommand) {
-                debug("Found external subcommand for %s", s);
+                printDebug("Found external subcommand for %s", s);
             }
 
             command->second->parent = this;

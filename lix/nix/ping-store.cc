@@ -24,11 +24,11 @@ struct CmdPingStore : StoreCommand, MixJSON
     void run(ref<Store> store) override
     {
         if (!json) {
-            notice("Store URL: %s", store->getUri());
+            printNotice("Store URL: %s", store->getUri());
             if (auto version = aio().blockOn(store->getVersion()))
-                notice("Version: %s", *version);
+                printNotice("Version: %s", *version);
             if (auto trusted = aio().blockOn(store->isTrustedClient()))
-                notice("Trusted: %s", *trusted);
+                printNotice("Trusted: %s", *trusted);
         } else {
             JSON res;
             Finally printRes([&]() {

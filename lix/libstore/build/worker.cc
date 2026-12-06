@@ -338,7 +338,7 @@ try {
 
 kj::Promise<Result<Worker::Results>> Worker::runImpl(Targets topGoals)
 try {
-    debug("entered goal loop");
+    printDebug("entered goal loop");
 
     kj::Vector<std::pair<size_t, kj::Promise<Result<Goal::WorkResult>>>> promises(topGoals.size());
     for (auto && [idx, gp] : enumerate(topGoals)) {

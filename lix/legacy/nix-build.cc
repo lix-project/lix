@@ -371,7 +371,7 @@ static int main_nix_build(AsyncIoRoot & aio, std::string programName, Strings ar
 
             } catch (Error & e) {
                 logError(e.info());
-                notice("will use bash from your environment");
+                printNotice("will use bash from your environment");
                 shell = "bash";
             }
         }
@@ -533,7 +533,7 @@ static int main_nix_build(AsyncIoRoot & aio, std::string programName, Strings ar
                 : ""),
             envCommand
         );
-        vomit("Sourcing nix-shell with file %s and contents:\n%s", rcfile, rc);
+        printVomit("Sourcing nix-shell with file %s and contents:\n%s", rcfile, rc);
         writeFile(rcfile, rc);
 
         auto args = interactive ? Strings{"--rcfile", rcfile} : Strings{rcfile};

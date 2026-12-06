@@ -346,7 +346,7 @@ void DarwinLocalDerivationGoal::fillBuilderConfig(build::Request::Builder reques
              * leaves an unqualified (allow ...) form behind when an optional
              * path is missing, and an unqualified allow form render the sandbox useless. */
             if (sandboxProfile.length() >= breakpoint) {
-                debug("Sandbox break: %d %d", sandboxProfile.length(), breakpoint);
+                printDebug("Sandbox break: %d %d", sandboxProfile.length(), breakpoint);
                 sandboxProfile += ")\n(allow file-read* file-write* process-exec\n";
             }
 
@@ -372,7 +372,7 @@ void DarwinLocalDerivationGoal::fillBuilderConfig(build::Request::Builder reques
             ;
     }
 
-    debug("Generated sandbox profile: %1%", sandboxProfile);
+    printDebug("Generated sandbox profile: %1%", sandboxProfile);
 
     config.setAllowLocalNetworking(parsedDrv->getBoolAttr("__darwinAllowLocalNetworking"));
     RPC_FILL(config, setSandboxProfile, sandboxProfile);

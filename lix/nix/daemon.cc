@@ -492,7 +492,7 @@ daemonInstance(daemon::Protocol protocol, AsyncIoRoot & aio, char * peerPidArg, 
                 throw Error("unexpected systemd environment variables");
             }
             if (auto fdnames = getEnv("LISTEN_FDNAMES")) {
-                debug(
+                printDebug(
                     "Using '%s' as the protocol to use, taken from the LISTEN_FDNAMES environment variable.",
                     *fdnames
                 );

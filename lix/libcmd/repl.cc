@@ -373,7 +373,7 @@ ReplExitStatus NixRepl::mainLoop()
         if (inDebugger()) {
             debuggerNotice = " debugger";
         }
-        notice("Lix %1%%2%\nType :? for help.", Uncolored(nixVersion), debuggerNotice);
+        printNotice("Lix %1%%2%\nType :? for help.", Uncolored(nixVersion), debuggerNotice);
     }
 
     isFirstRepl = false;
@@ -1496,18 +1496,18 @@ void NixRepl::loadFiles(std::list<ReplLoadable> const & loadables)
     for (auto const & [spec, kind] : loadables) {
         switch (kind) {
             case ReplLoadKind::File:
-                notice("Loading '%s'...", Magenta(spec));
+                printNotice("Loading '%s'...", Magenta(spec));
                 loadFile(spec);
                 break;
             case ReplLoadKind::Flake:
-                notice("Loading flake reference '%s'...", Magenta(spec));
+                printNotice("Loading flake reference '%s'...", Magenta(spec));
                 loadFlake(spec);
                 break;
         }
     }
 
     for (auto & [i, what] : getValues()) {
-        notice("Loading installable '%1%'...", Magenta(what));
+        printNotice("Loading installable '%1%'...", Magenta(what));
         addAttrsToScope(i);
     }
 
@@ -1520,7 +1520,7 @@ void NixRepl::loadReplOverlays()
         return;
     }
 
-    notice("Loading '%1%'...", "repl-overlays");
+    printNotice("Loading '%1%'...", "repl-overlays");
     auto replInitFilesFunction = getReplOverlaysEvalFunction();
 
     Value args[] = {replInitInfo(), bindingsToAttrs(), replOverlays()};
@@ -1560,7 +1560,7 @@ Value NixRepl::replOverlays()
 
     size_t i = 0;
     for (auto path : evalSettings.replOverlays.get()) {
-        debug("Loading '%1%' path '%2%'...", "repl-overlays", path);
+        printDebug("Loading '%1%' path '%2%'...", "repl-overlays", path);
         SourcePath sourcePath((CanonPath(path)));
 
         // XXX(jade): This is a somewhat unsatisfying solution to
@@ -1639,7 +1639,7 @@ void NixRepl::addToScope(T && things, NameFn nameFn, ValueFn valueFn)
     });
 
     if (added > 0) {
-        notice("Added %1% variables.", added);
+        printNotice("Added %1% variables.", added);
     }
 }
 
@@ -1665,9 +1665,9 @@ void NixRepl::addVarToScope(const Symbol name, Value & v)
     if (displ >= envSize)
         throw Error("environment full; cannot add more variables");
     if (staticEnv->vars.insert_or_assign(name, displ).second) {
-        notice("Updated %s.", evaluator.symbols[name]);
+        printNotice("Updated %s.", evaluator.symbols[name]);
     } else {
-        notice("Added %s.", evaluator.symbols[name]);
+        printNotice("Added %s.", evaluator.symbols[name]);
     }
     env->values[displ++] = v;
     varNames.emplace(evaluator.symbols[name]);

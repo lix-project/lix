@@ -162,7 +162,7 @@ static void update(AsyncIoRoot & aio, const StringSet & channelNames)
                         );
                         break;
                     } catch (FileTransferError & e) {
-                        debug(
+                        printDebug(
                             "could not download '%s/%s' channel tarball: %s",
                             url,
                             preference,

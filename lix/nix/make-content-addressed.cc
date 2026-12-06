@@ -47,9 +47,11 @@ struct CmdMakeContentAddressed : virtual CopyCommand, virtual StorePathsCommand,
             for (auto & path : storePaths) {
                 auto i = remappings.find(path);
                 assert(i != remappings.end());
-                notice("rewrote '%s' to '%s'",
+                printNotice(
+                    "rewrote '%s' to '%s'",
                     srcStore->printStorePath(path),
-                    srcStore->printStorePath(i->second));
+                    srcStore->printStorePath(i->second)
+                );
             }
         }
     }

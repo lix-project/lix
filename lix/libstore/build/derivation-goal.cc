@@ -318,7 +318,7 @@ try {
                 retrySubstitution = RetrySubstitution::YesNeed;
             break;
         case RetrySubstitution::YesNeed:
-            debug(
+            printDebug(
                 "substitution of %1%^%2% failed while goal-loop was restarted to add more outputs to this "
                 "goal",
                 drvPath.to_string(),
@@ -326,7 +326,7 @@ try {
             );
             break;
         case RetrySubstitution::AlreadyRetried:
-            debug(
+            printDebug(
                 "substitution of %1%^%2% failed again, but we already retried once. Not retrying again.",
                 drvPath.to_string(),
                 wantedOutputs.to_string()
@@ -605,7 +605,7 @@ try {
     /* Second, the input sources. */
     inputPaths.merge(TRY_AWAIT(worker.store.computeReferenceClosure(drv->inputSrcs)));
 
-    debug("added input paths %s", worker.store.showPaths(inputPaths));
+    printDebug("added input paths %s", worker.store.showPaths(inputPaths));
 
     /* What type of derivation are we building? */
     derivationType = drv->type();
@@ -674,7 +674,9 @@ retry:
     auto [allValid, validOutputs] = TRY_AWAIT(checkPathValidity());
 
     if (buildMode != bmCheck && allValid) {
-        debug("skipping build of derivation '%s', someone beat us to it", worker.store.printStorePath(drvPath));
+        printDebug(
+            "skipping build of derivation '%s', someone beat us to it", worker.store.printStorePath(drvPath)
+        );
         co_return done(BuildResult::AlreadyValid, std::move(validOutputs));
     }
 
@@ -683,7 +685,7 @@ retry:
     for (auto & [_, status] : initialOutputs) {
         if (!status.known || status.known->isValid()) continue;
         auto storePath = status.known->path;
-        debug("removing invalid path '%s'", worker.store.printStorePath(status.known->path));
+        printDebug("removing invalid path '%s'", worker.store.printStorePath(status.known->path));
         deletePath(worker.store.Store::toRealPath(storePath));
     }
 
@@ -948,7 +950,7 @@ try {
         }
     }();
 
-    debug("builder process for '%s' finished", worker.store.printStorePath(drvPath));
+    printDebug("builder process for '%s' finished", worker.store.printStorePath(drvPath));
 
     buildResult.timesBuilt++;
     buildResult.stopTime = time(0);
@@ -962,7 +964,7 @@ try {
     cleanupPostChildKill();
 
     if (buildResult.cpuUser && buildResult.cpuSystem) {
-        debug(
+        printDebug(
             "builder for '%s' terminated with status %d, user CPU %.3fs, system CPU %.3fs",
             worker.store.printStorePath(drvPath),
             rawStatus,
@@ -1112,7 +1114,7 @@ try {
     auto required_features_rs = rust::to_hash_set(requiredFeatures);
 
     for (auto m : machines.iter_mut()) {
-        debug("considering building on remote machine '%s'", to_std_string(m.name.as_str()));
+        printDebug("considering building on remote machine '%s'", to_std_string(m.name.as_str()));
         if (m.is_eligible(needed_system_rust, required_features_rs)) {
             rightType = true;
             AutoCloseFD free;
@@ -1196,7 +1198,7 @@ try {
     }
 
     auto machines = getMachines(worker.store.config().builders());
-    debug("got %d remote builders", machines.len());
+    printDebug("got %d remote builders", machines.len());
     if (machines.len() == 0) {
         worker.hook.available = false;
         co_return HookResult::Decline{};

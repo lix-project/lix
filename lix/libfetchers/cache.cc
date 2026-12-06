@@ -96,8 +96,7 @@ struct CacheImpl : Cache
         if (auto res = TRY_AWAIT(lookupExpired(store, inAttrs))) {
             if (!res->expired)
                 co_return std::make_pair(std::move(res->infoAttrs), std::move(res->storePath));
-            debug("ignoring expired cache entry '%s'",
-                attrsToJSON(inAttrs).dump());
+            printDebug("ignoring expired cache entry '%s'", attrsToJSON(inAttrs).dump());
         }
         co_return std::nullopt;
     } catch (...) {
@@ -140,7 +139,7 @@ struct CacheImpl : Cache
 
         auto stmt(state->lookup.use()(inAttrsJSON));
         if (!stmt.next()) {
-            debug("did not find cache entry for '%s'", inAttrsJSON);
+            printDebug("did not find cache entry for '%s'", inAttrsJSON);
             co_return std::nullopt;
         }
 
@@ -151,12 +150,13 @@ struct CacheImpl : Cache
 
         if (!TRY_AWAIT(store->useValidPath(storePath))) {
             // FIXME: we could try to substitute 'storePath'.
-            debug("ignoring disappeared cache entry '%s'", inAttrsJSON);
+            printDebug("ignoring disappeared cache entry '%s'", inAttrsJSON);
             co_return std::nullopt;
         }
 
-        debug("using cache entry '%s' -> '%s', '%s'",
-            inAttrsJSON, infoJSON, store->printStorePath(storePath));
+        printDebug(
+            "using cache entry '%s' -> '%s', '%s'", inAttrsJSON, infoJSON, store->printStorePath(storePath)
+        );
 
         co_return LookupResult {
             .expired = !locked && (settings.tarballTtl.get() == 0 || timestamp + settings.tarballTtl < time(0)),

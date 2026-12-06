@@ -253,7 +253,7 @@ struct CmdProfileRemove : virtual EvalCommand, MixDefaultProfile, MixProfileElem
             if (!matches(*store, name, element, matchers)) {
                 newManifest.elements.insert_or_assign(name, std::move(element));
             } else {
-                notice("removing '%s'", element.identifier());
+                printNotice("removing '%s'", element.identifier());
             }
         }
 

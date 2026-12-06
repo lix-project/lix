@@ -126,7 +126,7 @@ protected:
 
             LogLineSplitter splitter;
 
-            auto flushLine = [&](const std::string & line) { debug("ssh(%s): %s", storeUri, line); };
+            auto flushLine = [&](const std::string & line) { printDebug("ssh(%s): %s", storeUri, line); };
 
             auto buf = kj::heapArray<char>(4096);
             while (true) {

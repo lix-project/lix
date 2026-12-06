@@ -140,15 +140,16 @@ try {
 
             TRY_AWAIT(require<BuildStore>(*store).ensurePath(storePath));
 
-            debug("using substituted/cached input '%s' in '%s'",
-                to_string(), store->printStorePath(storePath));
+            printDebug(
+                "using substituted/cached input '%s' in '%s'", to_string(), store->printStorePath(storePath)
+            );
 
             co_return {
                 Tree{.actualPath = store->toRealPath(storePath), .storePath = std::move(storePath)},
                 *this
             };
         } catch (Error & e) {
-            debug("substitution of input '%s' failed: %s", to_string(), e.what());
+            printDebug("substitution of input '%s' failed: %s", to_string(), e.what());
         }
     }
 

@@ -105,9 +105,9 @@ static void killCgroup(const std::string & name, const std::filesystem::path & c
 static std::optional<CgroupStats>
 destroyCgroup(const std::string & name, const std::filesystem::path & aliveCgroup)
 {
-    debug("destroying cgroup '%s' at '%s'", name, aliveCgroup);
+    printDebug("destroying cgroup '%s' at '%s'", name, aliveCgroup);
     if (!pathExists(aliveCgroup)) {
-        debug("destroying cgroup '%s' already destroyed", name);
+        printDebug("destroying cgroup '%s' already destroyed", name);
         return {};
     }
 
@@ -158,7 +158,7 @@ destroyCgroup(const std::string & name, const std::filesystem::path & aliveCgrou
                 }
             }
 
-            debug("cgroup %s isn't empty yet, waiting for a while", aliveCgroup);
+            printDebug("cgroup %s isn't empty yet, waiting for a while", aliveCgroup);
             pollfd pfd{.fd = events.get(), .events = POLLPRI | POLLERR};
             if (poll(&pfd, 1, WAIT_MS) < 0) {
                 throw SysError("polling %s", eventsFile);
@@ -197,7 +197,7 @@ destroyCgroup(const std::string & name, const std::filesystem::path & aliveCgrou
         }
     }
 
-    debug("cgroup '%s' destroyed", name);
+    printDebug("cgroup '%s' destroyed", name);
 
     /* Even if this contains an exception, this is fine. */
     return stats.value();

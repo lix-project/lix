@@ -517,7 +517,7 @@ static void setMetaFlag(EvalState & state, DrvInfo & drv,
 static void installDerivations(Globals & globals,
     const Strings & args, const Path & profile, std::optional<int> priority)
 {
-    debug("installing derivations");
+    printDebug("installing derivations");
 
     auto state = globals.state->begin(globals.aio);
 
@@ -611,7 +611,7 @@ typedef enum { utLt, utLeq, utEq, utAlways } UpgradeType;
 static void upgradeDerivations(Globals & globals,
     const Strings & args, UpgradeType upgradeType)
 {
-    debug("upgrading derivations");
+    printDebug("upgrading derivations");
 
     auto state = globals.state->begin(globals.aio);
 
@@ -804,7 +804,7 @@ static void opSet(Globals & globals, Strings opFlags, Strings opArgs)
             .buildPaths(paths, globals.state->repair ? bmRepair : bmNormal)
     );
 
-    debug("switching to new user environment");
+    printDebug("switching to new user environment");
     Path generation = globals.aio.blockOn(createGeneration(
         *store2,
         globals.profile,

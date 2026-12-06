@@ -26,8 +26,9 @@ static std::optional<FetchedFlake> lookupInFlakeCache(
     // FIXME: inefficient.
     for (auto & i : flakeCache) {
         if (flakeRef == i.first) {
-            debug("mapping '%s' to previously seen input '%s' -> '%s",
-                flakeRef, i.first, i.second.second);
+            printDebug(
+                "mapping '%s' to previously seen input '%s' -> '%s", flakeRef, i.first, i.second.second
+            );
             return i.second;
         }
     }
@@ -66,8 +67,7 @@ try {
 
     auto [tree, lockedRef] = *fetched;
 
-    debug("got tree '%s' from '%s'",
-        state.store->printStorePath(tree.storePath), lockedRef);
+    printDebug("got tree '%s' from '%s'", state.store->printStorePath(tree.storePath), lockedRef);
 
     state.paths.allowPath(tree.storePath);
 
@@ -366,7 +366,7 @@ static Flake getFlake(
 
     auto newLockedRef = applySelfAttrs(lockedRef, flake);
     if (newLockedRef.has_value()) {
-        debug("refetching input '%s' due to self attribute", *newLockedRef);
+        printDebug("refetching input '%s' due to self attribute", *newLockedRef);
         // FIXME: need to remove attrs that are invalidated by the changed input
         // attrs, such as 'narHash'.
         newLockedRef->input.attrs.erase("narHash");
@@ -555,7 +555,7 @@ LockedFlake lockFlake(
             lockFlags.referenceLockFilePath.value_or(
                 flake.sourceInfo->actualPath + "/" + flake.lockedRef.subdir + "/flake.lock"));
 
-        debug("old lock file: %s", oldLockFile);
+        printDebug("old lock file: %s", oldLockFile);
 
         std::map<InputPath, FlakeInput> overrides;
         std::set<InputPath> overridesUsed, updatesUsed;
@@ -578,21 +578,21 @@ LockedFlake lockFlake(
             computeLocks;
 
         computeLocks = [&](
-            /* The inputs of this node, either from flake.nix or
-               flake.lock. */
-            const FlakeInputs & flakeInputs,
-            /* The node whose locks are to be updated.*/
-            ref<Node> node,
-            /* The path to this node in the lock file graph. */
-            const InputPath & inputPathPrefix,
-            /* The old node, if any, from which locks can be
-               copied. */
-            std::shared_ptr<const Node> oldNode,
-            const InputPath & lockRootPath,
-            const Path & parentPath,
-            bool trustLock)
-        {
-            debug("computing lock file node '%s'", printInputPath(inputPathPrefix));
+                           /* The inputs of this node, either from flake.nix or
+                              flake.lock. */
+                           const FlakeInputs & flakeInputs,
+                           /* The node whose locks are to be updated.*/
+                           ref<Node> node,
+                           /* The path to this node in the lock file graph. */
+                           const InputPath & inputPathPrefix,
+                           /* The old node, if any, from which locks can be
+                              copied. */
+                           std::shared_ptr<const Node> oldNode,
+                           const InputPath & lockRootPath,
+                           const Path & parentPath,
+                           bool trustLock
+                       ) {
+            printDebug("computing lock file node '%s'", printInputPath(inputPathPrefix));
 
             /* Get the overrides (i.e. attributes of the form
                'inputs.nixops.inputs.nixpkgs.url = ...'). */
@@ -623,7 +623,7 @@ LockedFlake lockFlake(
                 auto inputPath(inputPathPrefix);
                 inputPath.push_back(id);
                 auto inputPathS = printInputPath(inputPath);
-                debug("computing input '%s'", inputPathS);
+                printDebug("computing input '%s'", inputPathS);
 
                 try {
 
@@ -652,7 +652,7 @@ LockedFlake lockFlake(
 
                         target.insert(target.end(), input.follows->begin(), input.follows->end());
 
-                        debug("input '%s' follows '%s'", inputPathS, printInputPath(target));
+                        printDebug("input '%s' follows '%s'", inputPathS, printInputPath(target));
                         node->inputs.insert_or_assign(id, target);
                         continue;
                     }
@@ -674,7 +674,7 @@ LockedFlake lockFlake(
                         && oldLock->originalRef == *input.ref
                         && !hasOverride)
                     {
-                        debug("keeping existing input '%s'", inputPathS);
+                        printDebug("keeping existing input '%s'", inputPathS);
 
                         /* Copy the input from the old lock since its flakeref
                            didn't change and there is no override from a
@@ -740,7 +740,7 @@ LockedFlake lockFlake(
                     } else {
                         /* We need to create a new lock file entry. So fetch
                            this input. */
-                        debug("creating new input '%s'", inputPathS);
+                        printDebug("creating new input '%s'", inputPathS);
 
                         if (!lockFlags.allowUnlocked && !input.ref->input.isLocked())
                             throw Error("cannot update unlocked flake input '%s' in pure mode", inputPathS);
@@ -839,7 +839,7 @@ LockedFlake lockFlake(
         /* Check 'follows' inputs. */
         newLockFile.check();
 
-        debug("new lock file: %s", newLockFile);
+        printDebug("new lock file: %s", newLockFile);
 
         auto sourcePath = topRef.input.getSourcePath();
 
