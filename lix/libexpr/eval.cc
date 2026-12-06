@@ -1766,7 +1766,7 @@ try {
             ));
             allowPath(dstPath);
             srcToStore.insert_or_assign(path, dstPath);
-            printMsg(lvlChatty, "copied source '%1%' -> '%2%'", path, store->printStorePath(dstPath));
+            printChatty("copied source '%1%' -> '%2%'", path, store->printStorePath(dstPath));
             std::move(dstPath);
         });
 

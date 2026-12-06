@@ -50,7 +50,7 @@ struct CmdEdit : InstallableCommand
 
         restoreProcessContext();
 
-        printMsg(lvlChatty, "running editor: %s", concatMapStringsSep(" ", args, shellEscape));
+        printChatty("running editor: %s", concatMapStringsSep(" ", args, shellEscape));
 
         sys::execvp(args.front(), args);
 

@@ -766,7 +766,7 @@ try {
     // helpful behaviour for users) in the future to write out the derivation
     // to disk if pre-build-hook is in use.
     if (settings.preBuildHook != "") {
-        printMsg(lvlChatty, "executing pre-build hook '%1%'", settings.preBuildHook);
+        printChatty("executing pre-build hook '%1%'", settings.preBuildHook);
         auto drvPathPretty = worker.store.printStorePath(drvPath);
         auto args = useChroot ? Strings({ drvPathPretty, chrootRootDir}) :
             Strings({ drvPathPretty });
@@ -813,8 +813,8 @@ try {
     }
 
     /* Run the builder. */
-    printMsg(lvlChatty, "executing builder '%1%'", drv->builder);
-    printMsg(lvlChatty, "using builder args '%1%'", concatStringsSep(" ", drv->args));
+    printChatty("executing builder '%1%'", drv->builder);
+    printChatty("using builder args '%1%'", concatStringsSep(" ", drv->args));
     for (auto & i : drv->env)
         printMsg(lvlVomit, "setting builder env variable '%1%'='%2%'", i.first, i.second);
 

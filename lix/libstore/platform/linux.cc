@@ -1145,7 +1145,7 @@ void LinuxLocalDerivationGoal::prepareSandbox()
     /* Clean up the chroot directory automatically. */
     autoDelChroot = std::make_shared<AutoDelete>(chrootRootDir);
 
-    printMsg(lvlChatty, "setting up chroot environment in '%1%'", chrootRootDir);
+    printChatty("setting up chroot environment in '%1%'", chrootRootDir);
 
     // FIXME: make this 0700
     if (sys::mkdir(chrootRootDir, buildUser && buildUser->getUIDCount() != 1 ? 0755 : 0750) == -1) {

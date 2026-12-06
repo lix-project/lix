@@ -508,6 +508,7 @@ extern LoggerSettings loggerSettings;
 #define notice(fs, args...) printMsg(::nix::lvlNotice, fs, ##args)
 #define printInfo(fs, args...) printMsg(::nix::lvlInfo, fs, ##args)
 #define printTalkative(fs, args...) printMsg(::nix::lvlTalkative, fs, ##args)
+#define printChatty(fs, args...) printMsg(::nix::lvlChatty, fs, ##args)
 #define debug(fs, args...) printMsg(::nix::lvlDebug, fs, ##args)
 #define vomit(fs, args...) printMsg(::nix::lvlVomit, fs, ##args)
 

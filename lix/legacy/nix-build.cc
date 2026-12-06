@@ -541,7 +541,7 @@ static int main_nix_build(AsyncIoRoot & aio, std::string programName, Strings ar
         // We are going to run an interactive command, do not let the logger send a line.
         logger->pause();
 
-        printMsg(lvlChatty, "running shell: %s", concatMapStringsSep(" ", args, shellEscape));
+        printChatty("running shell: %s", concatMapStringsSep(" ", args, shellEscape));
 
         RunningProgram proc = runProgram2({
             .program = *shell,
