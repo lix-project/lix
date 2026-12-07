@@ -536,7 +536,8 @@ daemonInstance(daemon::Protocol protocol, AsyncIoRoot & aio, char * peerPidArg, 
     printInfo(
         "%1% is %2% (%3%)",
         Uncolored(peer.pid ? fmt("remote pid %s", *peer.pid) : "remote with unknown pid"),
-        peer.uid ? fmt("user %s", user) : "unknown user",
+        // NOTE: user is always a name or the UID formatted as a string.
+        fmt("user %s", user),
         trusted ? "trusted" : "untrusted"
     );
 
