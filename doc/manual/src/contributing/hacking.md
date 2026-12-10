@@ -580,3 +580,10 @@ The following metadata properties are supported for builtin constants:
   Impure constants are not available when pure evaluation mode is activated.
   Defaults to `false` when not specified.
 New builtin constant definition files must be added to `lix/libexpr/builtin-constants` and registered in the `builtin_constant_definitions` list in `lix/libexpr/meson.build`.
+
+## API Docs
+
+For Lix main, API docs are regularly deployed:
+
+* C++: <https://docs.lix.systems/apidoc/lix/nightly/>
+* Rust: <https://docs.lix.systems/apidoc/lixrs/nightly/>
