@@ -213,7 +213,7 @@
           makeShell =
             pkgs: stdenv:
             let
-              nix = pkgs.callPackage ./package.nix {
+              nix = pkgs.__lixInternal.callPackage ./package.nix {
                 inherit stdenv versionSuffix;
                 busybox-sandbox-shell = pkgs.busybox-sandbox-shell or pkgs.default-busybox-sandbox;
                 internalApiDocs = false;
