@@ -32,46 +32,47 @@ struct AttrDb
         std::unique_ptr<SQLiteTxn> txn;
     };
 
-    std::unique_ptr<Sync<State>> _state;
+    std::unique_ptr<SyncCell<State>> _state;
 
-    AttrDb(const Hash & fingerprint) : _state(std::make_unique<Sync<State>>())
+    AttrDb(const Hash & fingerprint) : _state(std::make_unique<SyncCell<State>>())
     {
-        auto state(_state->lock());
+        _state->modify([&](auto & state) {
+            Path cacheDir = getCacheDir() + "/nix/eval-cache-v5";
+            createDirs(cacheDir);
 
-        Path cacheDir = getCacheDir() + "/nix/eval-cache-v5";
-        createDirs(cacheDir);
+            Path dbPath = cacheDir + "/" + base16Encode(fingerprint) + ".sqlite";
 
-        Path dbPath = cacheDir + "/" + base16Encode(fingerprint) + ".sqlite";
+            state.db = SQLite(dbPath);
+            state.db.isCache();
+            state.db.exec(schema, always_progresses);
 
-        state->db = SQLite(dbPath);
-        state->db.isCache();
-        state->db.exec(schema, always_progresses);
+            state.insertAttribute = state.db.create(
+                "insert or replace into Attributes(parent, name, type, value) values (?, ?, ?, ?)"
+            );
 
-        state->insertAttribute = state->db.create(
-            "insert or replace into Attributes(parent, name, type, value) values (?, ?, ?, ?)"
-        );
+            state.insertAttributeWithContext = state.db.create(
+                "insert or replace into Attributes(parent, name, type, value, context) values (?, ?, ?, ?, ?)"
+            );
 
-        state->insertAttributeWithContext = state->db.create(
-            "insert or replace into Attributes(parent, name, type, value, context) values (?, ?, ?, ?, ?)"
-        );
+            state.queryAttribute = state.db.create(
+                "select rowid, type, value, context from Attributes where parent = ? and name = ?"
+            );
 
-        state->queryAttribute = state->db.create(
-            "select rowid, type, value, context from Attributes where parent = ? and name = ?"
-        );
+            state.queryAttributes = state.db.create("select name from Attributes where parent = ?");
 
-        state->queryAttributes = state->db.create("select name from Attributes where parent = ?");
-
-        state->txn = std::make_unique<SQLiteTxn>(state->db.beginTransaction());
+            state.txn = std::make_unique<SQLiteTxn>(state.db.beginTransaction());
+        });
     }
 
     ~AttrDb()
     {
         try {
-            auto state(_state->lock());
-            if (!failed) {
-                state->txn->commit();
-            }
-            state->txn.reset();
+            _state->modify([&](auto & state) {
+                if (!failed) {
+                    state.txn->commit();
+                }
+                state.txn.reset();
+            });
         } catch (...) {
             ignoreExceptionInDestructor();
         }
@@ -95,235 +96,235 @@ struct AttrDb
     AttrId setAttrs(AttrKey key, const fullattr_t & attrs)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
-
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::FullAttrs)
-                (0, false).exec();
-            // clang-format on
-
-            AttrId rowId = state->db.getLastInsertedRowId();
-            assert(rowId);
-
-            for (auto & attr : attrs.p) {
+            return _state->modify([&](auto & state) {
                 // clang-format off
-                state->insertAttribute.use()
-                    (rowId)
-                    (attr)
-                    (AttrType::Placeholder)
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::FullAttrs)
                     (0, false).exec();
                 // clang-format on
-            }
 
-            return rowId;
+                AttrId rowId = state.db.getLastInsertedRowId();
+                assert(rowId);
+
+                for (auto & attr : attrs.p) {
+                    // clang-format off
+                    state.insertAttribute.use()
+                        (rowId)
+                        (attr)
+                        (AttrType::Placeholder)
+                        (0, false).exec();
+                    // clang-format on
+                }
+
+                return rowId;
+            });
         });
     }
 
     AttrId setString(AttrKey key, std::string_view s, const char ** context = nullptr)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
-
-            if (context) {
-                std::string ctx;
-                for (const char ** p = context; *p; ++p) {
-                    if (p != context) {
-                        ctx.push_back(' ');
+            return _state->modify([&](auto & state) {
+                if (context) {
+                    std::string ctx;
+                    for (const char ** p = context; *p; ++p) {
+                        if (p != context) {
+                            ctx.push_back(' ');
+                        }
+                        ctx.append(*p);
                     }
-                    ctx.append(*p);
+                    // clang-format off
+                    state.insertAttributeWithContext.use()
+                        (key.first)
+                        (key.second)
+                        (AttrType::String)
+                        (s)
+                        (ctx).exec();
+                    // clang-format on
+                } else {
+                    // clang-format off
+                    state.insertAttribute.use()
+                        (key.first)
+                        (key.second)
+                        (AttrType::String)
+                        (s).exec();
+                    // clang-format on
                 }
-                // clang-format off
-                state->insertAttributeWithContext.use()
-                    (key.first)
-                    (key.second)
-                    (AttrType::String)
-                    (s)
-                    (ctx).exec();
-                // clang-format on
-            } else {
-                // clang-format off
-                state->insertAttribute.use()
-                    (key.first)
-                    (key.second)
-                    (AttrType::String)
-                (s).exec();
-                // clang-format on
-            }
 
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setBool(AttrKey key, bool b)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Bool)
+                    (b ? 1 : 0).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Bool)
-                (b ? 1 : 0).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setInt(AttrKey key, int n)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Int)
+                    (n).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Int)
-                (n).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setListOfStrings(AttrKey key, const std::vector<std::string> & l)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::ListOfStrings)
+                    (concatStringsSep("\t", l)).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::ListOfStrings)
-                (concatStringsSep("\t", l)).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setPlaceholder(AttrKey key)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Placeholder)
+                    (0, false).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Placeholder)
-                (0, false).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setMissing(AttrKey key)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Missing)
+                    (0, false).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Missing)
-                (0, false).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setMisc(AttrKey key)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Misc)
+                    (0, false).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Misc)
-                (0, false).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     AttrId setFailed(AttrKey key)
     {
         return doSQLite([&]() {
-            auto state(_state->lock());
+            return _state->modify([&](auto & state) {
+                // clang-format off
+                state.insertAttribute.use()
+                    (key.first)
+                    (key.second)
+                    (AttrType::Failed)
+                    (0, false).exec();
+                // clang-format on
 
-            // clang-format off
-            state->insertAttribute.use()
-                (key.first)
-                (key.second)
-                (AttrType::Failed)
-                (0, false).exec();
-            // clang-format on
-
-            return state->db.getLastInsertedRowId();
+                return state.db.getLastInsertedRowId();
+            });
         });
     }
 
     std::optional<std::pair<AttrId, AttrValue>> getAttr(AttrKey key)
     {
-        auto state(_state->lock());
-
-        auto queryAttribute(state->queryAttribute.use()(key.first)(key.second));
-        if (!queryAttribute.next()) {
-            return {};
-        }
-
-        auto rowId = (AttrId) queryAttribute.getInt(0);
-        auto type = (AttrType) queryAttribute.getInt(1);
-
-        switch (type) {
-        case AttrType::Placeholder:
-            return {{rowId, placeholder_t()}};
-        case AttrType::FullAttrs: {
-            // FIXME: expensive, should separate this out.
-            fullattr_t attrs;
-            auto queryAttributes(state->queryAttributes.use()(rowId));
-            while (queryAttributes.next()) {
-                attrs.p.emplace_back(queryAttributes.getStr(0));
+        return _state->modify([&](auto & state) -> std::optional<std::pair<AttrId, AttrValue>> {
+            auto queryAttribute(state.queryAttribute.use()(key.first)(key.second));
+            if (!queryAttribute.next()) {
+                return {};
             }
-            return {{rowId, attrs}};
-        }
-        case AttrType::String: {
-            NixStringContext context;
-            if (!queryAttribute.isNull(3)) {
-                for (auto & s : tokenizeString<std::vector<std::string>>(queryAttribute.getStr(3), ";")) {
-                    context.insert(NixStringContextElem::parse(s));
+
+            auto rowId = (AttrId) queryAttribute.getInt(0);
+            auto type = (AttrType) queryAttribute.getInt(1);
+
+            switch (type) {
+            case AttrType::Placeholder:
+                return {{rowId, placeholder_t()}};
+            case AttrType::FullAttrs: {
+                // FIXME: expensive, should separate this out.
+                fullattr_t attrs;
+                auto queryAttributes(state.queryAttributes.use()(rowId));
+                while (queryAttributes.next()) {
+                    attrs.p.emplace_back(queryAttributes.getStr(0));
                 }
+                return {{rowId, attrs}};
             }
-            return {{rowId, string_t{queryAttribute.getStr(2), context}}};
-        }
-        case AttrType::Bool:
-            return {{rowId, queryAttribute.getInt(2) != 0}};
-        case AttrType::Int:
-            return {{rowId, int_t{NixInt{queryAttribute.getInt(2)}}}};
-        case AttrType::ListOfStrings:
-            return {{rowId, tokenizeString<std::vector<std::string>>(queryAttribute.getStr(2), "\t")}};
-        case AttrType::Missing:
-            return {{rowId, missing_t()}};
-        case AttrType::Misc:
-            return {{rowId, misc_t()}};
-        case AttrType::Failed:
-            return {{rowId, failed_t()}};
-        default:
-            throw Error("unexpected type in evaluation cache");
-        }
+            case AttrType::String: {
+                NixStringContext context;
+                if (!queryAttribute.isNull(3)) {
+                    for (auto & s : tokenizeString<std::vector<std::string>>(queryAttribute.getStr(3), ";")) {
+                        context.insert(NixStringContextElem::parse(s));
+                    }
+                }
+                return {{rowId, string_t{queryAttribute.getStr(2), context}}};
+            }
+            case AttrType::Bool:
+                return {{rowId, queryAttribute.getInt(2) != 0}};
+            case AttrType::Int:
+                return {{rowId, int_t{NixInt{queryAttribute.getInt(2)}}}};
+            case AttrType::ListOfStrings:
+                return {{rowId, tokenizeString<std::vector<std::string>>(queryAttribute.getStr(2), "\t")}};
+            case AttrType::Missing:
+                return {{rowId, missing_t()}};
+            case AttrType::Misc:
+                return {{rowId, misc_t()}};
+            case AttrType::Failed:
+                return {{rowId, failed_t()}};
+            default:
+                throw Error("unexpected type in evaluation cache");
+            }
+        });
     }
 };
 
