@@ -91,11 +91,10 @@ try {
     co_return result::current_exception();
 }
 
-
-void LocalStore::createTempRootsFile()
-{
-    if (auto fdTempRoots(_fdTempRoots.lock()); *fdTempRoots) {
-        return;
+kj::Promise<Result<void>> LocalStore::createTempRootsFile()
+try {
+    if (auto fdTempRoots(co_await _fdTempRoots.lock()); *fdTempRoots) {
+        co_return result::success();
     }
 
     /* Create the temporary roots file for this process. */
@@ -110,7 +109,7 @@ void LocalStore::createTempRootsFile()
         if (!tryLockFile(fd.get(), ltWrite)) {
             (void) sys::unlink(tmp); // just to be sure it's gone
             continue;
-        } else if (auto fdTempRoots(_fdTempRoots.lock()); *fdTempRoots) {
+        } else if (auto fdTempRoots(co_await _fdTempRoots.lock()); *fdTempRoots) {
             if (sys::unlink(tmp) == -1) {
                 throw SysError("deleting lock file '%1%'", tmp);
             }
@@ -125,8 +124,11 @@ void LocalStore::createTempRootsFile()
             break;
         }
     }
-}
 
+    co_return result::success();
+} catch (...) {
+    co_return result::current_exception();
+}
 
 kj::Promise<Result<void>> LocalStore::addTempRoot(const StorePath & path)
 try {
@@ -138,15 +140,15 @@ try {
         co_return result::success();
     }
 
-    createTempRootsFile();
+    TRY_AWAIT(createTempRootsFile());
 
     /* Open/create the global GC lock file. */
-    auto & fdGCLock = [&]() -> auto & {
-        auto fdGCLock(_fdGCLock.lock());
-        if (!*fdGCLock)
+    auto & fdGCLock = [&](auto fdGCLock) -> auto & {
+        if (!*fdGCLock) {
             *fdGCLock = openGCLock();
+        }
         return *fdGCLock;
-    }();
+    }(co_await _fdGCLock.lock());
 
  restart:
     /* Try to acquire a shared global GC lock (non-blocking). This
@@ -158,7 +160,7 @@ try {
         /* We couldn't get a shared global GC lock, so the garbage
            collector is running. So we have to connect to the garbage
            collector and inform it about our root. */
-        auto fdRootsSocket(_fdRootsSocket.lock());
+        auto fdRootsSocket(co_await _fdRootsSocket.lock());
 
         if (!*fdRootsSocket) {
             auto socketPath = config().stateDir.get() + gcSocketPath;
@@ -210,7 +212,7 @@ try {
     /* Record the store path in the temporary roots file so it will be
        seen by a future run of the garbage collector. */
     auto s = printStorePath(path) + '\0';
-    writeFull(_fdTempRoots.lock()->get(), s);
+    writeFull((co_await _fdTempRoots.lock())->get(), s);
     co_return result::success();
 } catch (...) {
     co_return result::current_exception();
@@ -985,7 +987,7 @@ try {
     auto pfp = kj::newPromiseAndCrossThreadFulfiller<void>();
 
     {
-        auto state(_gcState.lock());
+        auto state(co_await _gcState.lock());
         state->gcWaiters.push_back(std::move(pfp.fulfiller));
 
         if (state->gcRunning) {
@@ -1012,14 +1014,14 @@ try {
         std::promise<void> promise;
         state->gcFuture = promise.get_future();
 
-        std::thread([promise{std::move(promise)}, this, avail, getAvail]() mutable {
+        std::thread([promise{std::move(promise)}, this, avail, getAvail](NeverAsync = {}) mutable {
             setCurrentThreadName("auto gc");
 
             try {
 
                 /* Wake up any threads waiting for the auto-GC to finish. */
                 Finally wakeup([&]() {
-                    auto state(_gcState.lock());
+                    auto state(_gcState.lockSync(always_progresses));
                     state->gcRunning = false;
                     state->lastGCCheck = std::chrono::steady_clock::now();
                     promise.set_value();
@@ -1040,14 +1042,13 @@ try {
 
                 aio.blockOn(collectGarbage(options, results));
 
-                _gcState.lock()->availAfterGC = getAvail();
+                _gcState.lockSync()->availAfterGC = getAvail();
 
             } catch (...) {
                 // FIXME: we could propagate the exception to the
                 // future, but we don't really care. (what??)
                 ignoreExceptionInDestructor();
             }
-
         }).detach();
     }
 

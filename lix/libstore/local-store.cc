@@ -350,7 +350,7 @@ LocalStore::~LocalStore()
     std::future<void> future;
 
     {
-        auto state(_gcState.lock());
+        auto state(_gcState.lockSync(always_progresses));
         if (state->gcRunning)
             future = std::move(state->gcFuture);
     }
@@ -361,7 +361,7 @@ LocalStore::~LocalStore()
     }
 
     try {
-        auto fdTempRoots(_fdTempRoots.lock());
+        auto fdTempRoots(_fdTempRoots.lockSync(always_progresses));
         if (*fdTempRoots) {
             fdTempRoots->reset();
             (void) sys::unlink(fnTempRoots);

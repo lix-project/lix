@@ -134,7 +134,7 @@ private:
         uint64_t availAfterGC = std::numeric_limits<uint64_t>::max();
     };
 
-    Sync<GCState> _gcState;
+    Sync<GCState, AsyncMutex> _gcState;
 
     std::optional<AssociatedCredentials> association;
 
@@ -270,22 +270,22 @@ public:
 
 private:
 
-    void createTempRootsFile();
+    kj::Promise<Result<void>> createTempRootsFile();
 
     /**
      * The file to which we write our temporary roots.
      */
-    Sync<AutoCloseFD> _fdTempRoots;
+    Sync<AutoCloseFD, AsyncMutex> _fdTempRoots;
 
     /**
      * The global GC lock.
      */
-    Sync<AutoCloseFD> _fdGCLock;
+    Sync<AutoCloseFD, AsyncMutex> _fdGCLock;
 
     /**
      * Connection to the garbage collector.
      */
-    Sync<AutoCloseFD> _fdRootsSocket;
+    Sync<AutoCloseFD, AsyncMutex> _fdRootsSocket;
 
 public:
 
