@@ -49,7 +49,7 @@ private:
     using Lines = std::vector<uint32_t>;
 
     std::map<uint32_t, Record> origins;
-    mutable Sync<std::map<uint32_t, Lines>> lines;
+    mutable SyncCell<std::map<uint32_t, Lines>> lines;
 
     const Record * resolve(PosIdx p) const
     {

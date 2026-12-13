@@ -770,24 +770,27 @@ Pos PosTable::operator[](PosIdx p) const
     const auto offset = record->offsetOf(p);
 
     Pos result{0, 0, record->origin};
-    auto lines = this->lines.lock();
-    auto & linesForInput = (*lines)[record->base];
+    return lines.modify([&](auto & lines) {
+        auto & linesForInput = lines[record->base];
 
-    if (linesForInput.empty()) {
-        auto source = result.getSource().value_or("");
-        const char * begin = source.data();
-        for (Pos::LinesIterator it(source), end; it != end; it++)
-            linesForInput.push_back(it->data() - begin);
-        if (linesForInput.empty())
-            linesForInput.push_back(0);
-    }
-    // as above: the first line starts at byte 0 and is always present
-    auto lineStartOffset = std::prev(
-        std::upper_bound(linesForInput.begin(), linesForInput.end(), offset));
+        if (linesForInput.empty()) {
+            auto source = result.getSource().value_or("");
+            const char * begin = source.data();
+            for (Pos::LinesIterator it(source), end; it != end; it++) {
+                linesForInput.push_back(it->data() - begin);
+            }
+            if (linesForInput.empty()) {
+                linesForInput.push_back(0);
+            }
+        }
+        // as above: the first line starts at byte 0 and is always present
+        auto lineStartOffset =
+            std::prev(std::upper_bound(linesForInput.begin(), linesForInput.end(), offset));
 
-    result.line = 1 + (lineStartOffset - linesForInput.begin());
-    result.column = 1 + (offset - *lineStartOffset);
-    return result;
+        result.line = 1 + (lineStartOffset - linesForInput.begin());
+        result.column = 1 + (offset - *lineStartOffset);
+        return result;
+    });
 }
 
 
