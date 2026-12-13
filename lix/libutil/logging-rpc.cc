@@ -65,7 +65,7 @@ struct RpcLogger : Logger
     };
 
     rpc::log::LogStream::Client remote;
-    Sync<Buffer> buffer;
+    SyncCell<Buffer> buffer;
     Sync<std::list<kj::Own<kj::PromiseFulfiller<void>>>, AsyncMutex> flushReq;
     kj::Promise<void> flusher;
 
@@ -101,14 +101,15 @@ struct RpcLogger : Logger
 
     BufferState push(size_t extraSize, Event e)
     {
-        auto buffer = this->buffer.lock();
-        if (buffer->failure) {
-            return BufferState::HasSpace;
-        }
-        buffer->sizeEstimate += sizeof(e) + extraSize;
-        buffer->items.emplace_back(std::move(e));
-        return buffer->sizeEstimate >= static_cast<size_t>(1024 * 1024) ? BufferState::NeedsFlush
-                                                                        : BufferState::HasSpace;
+        return buffer.modify([&](auto & buffer) {
+            if (buffer.failure) {
+                return BufferState::HasSpace;
+            }
+            buffer.sizeEstimate += sizeof(e) + extraSize;
+            buffer.items.emplace_back(std::move(e));
+            return buffer.sizeEstimate >= static_cast<size_t>(1024 * 1024) ? BufferState::NeedsFlush
+                                                                           : BufferState::HasSpace;
+        });
     }
 
     BufferState log(Verbosity lvl, std::string_view s) override
@@ -213,7 +214,7 @@ struct RpcLogger : Logger
             }
 
             try {
-                auto buffer = this->buffer.lock()->take();
+                auto buffer = this->buffer.modify([](auto & buffer) { return buffer.take(); });
                 for (auto & e : buffer) {
                     auto req = remote.pushRequest();
                     if (fillEventArg(req.initE(), e)) {
@@ -225,7 +226,7 @@ struct RpcLogger : Logger
                     f->fulfill();
                 }
             } catch (...) {
-                this->buffer.lock()->failure = std::current_exception();
+                this->buffer.modify([](auto & buffer) { buffer.failure = std::current_exception(); });
                 failure.emplace(kj::getCaughtExceptionAsKj());
                 if (f) {
                     f->reject(auto(*failure));
