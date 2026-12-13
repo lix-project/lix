@@ -34,11 +34,11 @@ struct CacheImpl : Cache
         SQLiteStmt add, lookup;
     };
 
-    Sync<State> _state;
+    Sync<State, AsyncMutex> _state;
 
     CacheImpl()
     {
-        auto state(_state.lock());
+        auto state(_state.lockSync(always_progresses));
 
         auto dbPath = getCacheDir() + "/nix/fetcher-cache-v1.sqlite";
         // It would be silly to fail fetcher operations if e.g. the user has no
@@ -73,16 +73,18 @@ struct CacheImpl : Cache
         // NOLINTNEXTLINE(cppcoreguidelines-avoid-capturing-lambda-coroutines)
         TRY_AWAIT(retrySQLite([&]() -> kj::Promise<Result<void>> {
             try {
-                 _state.lock()->add.use()
-                     (attrsToJSON(inAttrs).dump())
-                     (attrsToJSON(infoAttrs).dump())
-                     (store->printStorePath(storePath))
-                     (locked)
-                     (time(0)).exec();
-                 co_return result::success();
-             } catch (...) {
-                 co_return result::current_exception();
-             }
+                // clang-format off
+                (co_await _state.lock())->add.use()
+                    (attrsToJSON(inAttrs).dump())
+                    (attrsToJSON(infoAttrs).dump())
+                    (store->printStorePath(storePath))
+                    (locked)
+                    (time(0)).exec();
+                // clang-format on
+                co_return result::success();
+            } catch (...) {
+                co_return result::current_exception();
+            }
         }));
         co_return result::success();
     } catch (...) {
@@ -133,7 +135,7 @@ struct CacheImpl : Cache
         ref<Store> store,
         const Attrs & inAttrs) override
     try {
-        auto state(_state.lock());
+        auto state(co_await _state.lock());
 
         auto inAttrsJSON = attrsToJSON(inAttrs).dump();
 
