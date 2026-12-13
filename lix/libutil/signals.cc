@@ -76,7 +76,7 @@ struct InterruptCallbacks {
     std::map<Token, std::function<void()>> callbacks;
 };
 
-static Sync<std::shared_ptr<Sync<InterruptCallbacks>>> _interruptCallbacks;
+static SyncCell<std::shared_ptr<SyncCell<InterruptCallbacks>>> _interruptCallbacks;
 
 static void signalHandlerThread(sigset_t set)
 {
@@ -130,20 +130,22 @@ void triggerInterrupt()
 {
     _interruptSequence++;
 
-    auto callbacks = *_interruptCallbacks.lock();
+    auto callbacks = _interruptCallbacks.modify([](auto & cb) { return cb; });
     if (callbacks) {
         InterruptCallbacks::Token i = 0;
         while (true) {
-            std::function<void()> callback;
-            {
-                auto interruptCallbacks(callbacks->lock());
-                auto lb = interruptCallbacks->callbacks.lower_bound(i);
-                if (lb == interruptCallbacks->callbacks.end()) {
-                    break;
+            auto callback = callbacks->modify([&](auto & interruptCallbacks) -> std::function<void()> {
+                auto lb = interruptCallbacks.callbacks.lower_bound(i);
+                if (lb == interruptCallbacks.callbacks.end()) {
+                    return nullptr;
                 }
 
-                callback = lb->second;
                 i = lb->first + 1;
+                return lb->second;
+            });
+
+            if (!callback) {
+                break;
             }
 
             try {
@@ -207,10 +209,10 @@ void restoreSignals()
 /* RAII helper to automatically deregister a callback. */
 struct InterruptCallbackImpl : InterruptCallback
 {
-    std::shared_ptr<Sync<InterruptCallbacks>> parent;
+    std::shared_ptr<SyncCell<InterruptCallbacks>> parent;
     InterruptCallbacks::Token token;
     InterruptCallbackImpl(
-        std::shared_ptr<Sync<InterruptCallbacks>> parent, InterruptCallbacks::Token token
+        std::shared_ptr<SyncCell<InterruptCallbacks>> parent, InterruptCallbacks::Token token
     )
         : parent(parent)
         , token(token)
@@ -218,27 +220,25 @@ struct InterruptCallbackImpl : InterruptCallback
     }
     ~InterruptCallbackImpl() override
     {
-        auto interruptCallbacks(parent->lock());
-        interruptCallbacks->callbacks.erase(token);
+        parent->modify([&](auto & interruptCallbacks) { interruptCallbacks.callbacks.erase(token); });
     }
 };
 
 std::unique_ptr<InterruptCallback> createInterruptCallback(std::function<void()> callback)
 {
-    auto callbacks = *_interruptCallbacks.lock();
-    if (!callbacks) {
-        auto lock = _interruptCallbacks.lock();
-        if (!*lock) {
-            *lock = std::make_shared<Sync<InterruptCallbacks>>();
+    auto callbacks = _interruptCallbacks.modify([](auto & lock) {
+        if (!lock) {
+            lock = std::make_shared<SyncCell<InterruptCallbacks>>();
         }
-        callbacks = *lock;
-    }
+        return lock;
+    });
 
-    auto interruptCallbacks(callbacks->lock());
-    auto token = interruptCallbacks->nextToken++;
-    interruptCallbacks->callbacks.emplace(token, callback);
+    return callbacks->modify([&](auto & interruptCallbacks) {
+        auto token = interruptCallbacks.nextToken++;
+        interruptCallbacks.callbacks.emplace(token, callback);
 
-    return std::make_unique<InterruptCallbackImpl>(callbacks, token);
+        return std::make_unique<InterruptCallbackImpl>(callbacks, token);
+    });
 }
 
 };
