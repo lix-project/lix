@@ -34,7 +34,7 @@ private:
         std::chrono::steady_clock::time_point disabledUntil;
     };
 
-    Sync<State> _state;
+    SyncCell<State> _state;
 
     using Badge = kj::Badge<HttpBinaryCacheStore>;
 
