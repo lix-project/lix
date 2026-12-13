@@ -3,7 +3,6 @@
 
 #include "lix/libutil/file-system.hh"
 #include "lix/libutil/processes.hh"
-#include "lix/libutil/sync.hh"
 #include <cstdint>
 
 namespace nix {
@@ -20,12 +19,7 @@ private:
     const bool compress;
     const bool noninteractive;
 
-    struct State
-    {
-        std::unique_ptr<AutoDelete> tmpDir;
-    };
-
-    Sync<State> state_;
+    AutoDelete tmpDir;
 
     void addCommonSSHOpts(Strings & args);
 

@@ -29,18 +29,14 @@ SSH::SSH(
     , sshPublicHostKey(sshPublicHostKey)
     , compress(compress)
     , noninteractive(noninteractive)
+    , tmpDir(createTempDir("nix", 0700))
 {
     if (host == "" || host.starts_with("-"))
         throw Error("invalid SSH host name '%s'", host);
-
-    auto state(state_.lock());
-    state->tmpDir = std::make_unique<AutoDelete>(createTempDir("nix", 0700));
 }
 
 void SSH::addCommonSSHOpts(Strings & args)
 {
-    auto state(state_.lock());
-
     if (port.has_value())
         args.insert(args.end(), {"-p", std::to_string(*port)});
     for (auto & i : tokenizeString<Strings>(getEnv("NIX_SSHOPTS").value_or("")))
@@ -48,7 +44,7 @@ void SSH::addCommonSSHOpts(Strings & args)
     if (!keyFile.empty())
         args.insert(args.end(), {"-i", keyFile});
     if (!sshPublicHostKey.empty()) {
-        Path fileName = (Path) *state->tmpDir + "/host-key";
+        Path fileName = (Path) tmpDir + "/host-key";
         auto p = host.rfind("@");
         std::string thost = p != std::string::npos ? std::string(host, p + 1) : host;
         writeFile(fileName, thost + " " + base64Decode(sshPublicHostKey) + "\n");
