@@ -184,7 +184,7 @@ std::string filterANSIEscapes(std::string_view s, bool filterAll, unsigned int w
 }
 
 static volatile sig_atomic_t windowSizeInvalid = 0;
-static Sync<std::pair<unsigned short, unsigned short>> windowSize;
+static SyncCell<std::pair<unsigned short, unsigned short>> windowSize;
 
 void invalidateWindowSize()
 {
@@ -194,18 +194,19 @@ void invalidateWindowSize()
 
 std::pair<unsigned short, unsigned short> getWindowSize()
 {
-    auto windowSize_(windowSize.lock());
-    // this is racy, but given that window sizes change very rarely we'll just accept it
-    if (windowSizeInvalid) {
-        windowSizeInvalid = 0;
-        struct winsize ws;
-        if (ioctl(2, TIOCGWINSZ, &ws) == 0 || ioctl(1, TIOCGWINSZ, &ws) == 0) {
-            windowSize_->first = ws.ws_row;
-            windowSize_->second = ws.ws_col;
+    return windowSize.modify([](auto & windowSize) {
+        // this is racy, but given that window sizes change very rarely we'll just accept it
+        if (windowSizeInvalid) {
+            windowSizeInvalid = 0;
+            struct winsize ws;
+            if (ioctl(2, TIOCGWINSZ, &ws) == 0 || ioctl(1, TIOCGWINSZ, &ws) == 0) {
+                windowSize.first = ws.ws_row;
+                windowSize.second = ws.ws_col;
+            }
         }
-    }
 
-    return *windowSize_;
+        return windowSize;
+    });
 }
 
 std::string makeHyperlink(std::string_view linkText, std::string_view target)
