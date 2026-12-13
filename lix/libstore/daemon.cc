@@ -74,27 +74,28 @@ struct TunnelLogger : public Logger
         std::vector<std::string> pendingMsgs;
     };
 
-    Sync<State> state_;
+    SyncCell<State> state_;
 
     TunnelLogger(FdSink & to) : to(to) {}
 
     BufferState enqueueMsg(const std::string & s)
     {
-        auto state(state_.lock());
-
-        if (state->canSendStderr) {
-            assert(state->pendingMsgs.empty());
-            try {
-                to(s);
-                to.flush();
-            } catch (...) {
-                /* Write failed; that means that the other side is
-                   gone. */
-                state->canSendStderr = false;
-                throw;
+        state_.modify([&](auto & state) {
+            if (state.canSendStderr) {
+                assert(state.pendingMsgs.empty());
+                try {
+                    to(s);
+                    to.flush();
+                } catch (...) {
+                    /* Write failed; that means that the other side is
+                       gone. */
+                    state.canSendStderr = false;
+                    throw;
+                }
+            } else {
+                state.pendingMsgs.push_back(s);
             }
-        } else
-            state->pendingMsgs.push_back(s);
+        });
         return BufferState::HasSpace;
     }
 
@@ -127,14 +128,15 @@ struct TunnelLogger : public Logger
        want to send out stderr to the client. */
     void startWork()
     {
-        auto state(state_.lock());
-        state->canSendStderr = true;
+        state_.modify([&](auto & state) {
+            state.canSendStderr = true;
 
-        for (auto & msg : state->pendingMsgs) {
-            to(msg);
-        }
+            for (auto & msg : state.pendingMsgs) {
+                to(msg);
+            }
 
-        state->pendingMsgs.clear();
+            state.pendingMsgs.clear();
+        });
 
         to.flush();
     }
@@ -143,15 +145,15 @@ struct TunnelLogger : public Logger
        client. */
     void stopWork(const Error * ex = nullptr)
     {
-        auto state(state_.lock());
+        state_.modify([&](auto & state) {
+            state.canSendStderr = false;
 
-        state->canSendStderr = false;
-
-        if (!ex) {
-            to << STDERR_LAST;
-        } else {
-            to << STDERR_ERROR << *ex;
-        }
+            if (!ex) {
+                to << STDERR_LAST;
+            } else {
+                to << STDERR_ERROR << *ex;
+            }
+        });
     }
 
     BufferState startActivityImpl(
@@ -853,7 +855,8 @@ static void processLegacyRequests(
                client.  This can happen especially if I/O errors occur
                during addTextToStore() / importPath().  If that
                happens, just send the error message and exit. */
-            bool errorAllowed = tunnelLogger->state_.lock()->canSendStderr;
+            bool errorAllowed =
+                tunnelLogger->state_.modify([&](auto & state) { return state.canSendStderr; });
             tunnelLogger->stopWork(&e);
             if (!errorAllowed) {
                 throw;
@@ -866,7 +869,7 @@ static void processLegacyRequests(
 
         to.flush();
 
-        assert(!tunnelLogger->state_.lock()->canSendStderr);
+        assert(!tunnelLogger->state_.modify([&](auto & state) { return state.canSendStderr; }));
     }
 }
 
