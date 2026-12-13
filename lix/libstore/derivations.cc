@@ -535,8 +535,7 @@ DerivationType BasicDerivation::type() const
     throw Error("can't mix derivation output types");
 }
 
-
-Sync<DrvHashes> drvHashes;
+SyncCell<DrvHashes> drvHashes;
 
 /* pathDerivationModulo and hashDerivationModulo are mutually recursive
  */
@@ -546,16 +545,16 @@ Sync<DrvHashes> drvHashes;
  */
 static kj::Promise<Result<DrvHash>> pathDerivationModulo(Store & store, const StorePath & drvPath)
 try {
+    if (auto h = drvHashes.modify([&](auto & hashes) {
+            auto h = hashes.find(drvPath);
+            return h != hashes.end() ? std::optional(h->second) : std::nullopt;
+        }))
     {
-        auto hashes = drvHashes.lock();
-        auto h = hashes->find(drvPath);
-        if (h != hashes->end()) {
-            co_return h->second;
-        }
+        co_return *h;
     }
     auto h = TRY_AWAIT(hashDerivationModulo(store, TRY_AWAIT(store.readInvalidDerivation(drvPath)), false));
     // Cache it
-    drvHashes.lock()->insert_or_assign(drvPath, h);
+    drvHashes.modify([&](auto & hashes) { hashes.insert_or_assign(drvPath, h); });
     co_return h;
 } catch (...) {
     co_return result::current_exception();

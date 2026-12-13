@@ -1302,7 +1302,7 @@ static Value derivationStrictInternal(EvalState & state, const std::string & drv
        read them later. */
     {
         auto h = state.aio.blockOn(hashDerivationModulo(*state.ctx.store, drv, false));
-        drvHashes.lock()->insert_or_assign(drvPath, h);
+        drvHashes.modify([&](auto & hashes) { hashes.insert_or_assign(drvPath, h); });
     }
 
     auto result = state.ctx.buildBindings(1 + drv.outputs.size());

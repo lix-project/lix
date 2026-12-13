@@ -352,7 +352,7 @@ staticOutputHashes(Store & store, const Derivation & drv);
 typedef std::map<StorePath, DrvHash> DrvHashes;
 
 // FIXME: global, though at least thread-safe.
-extern Sync<DrvHashes> drvHashes;
+extern SyncCell<DrvHashes> drvHashes;
 
 struct Source;
 struct Sink;
