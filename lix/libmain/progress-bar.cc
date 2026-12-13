@@ -57,7 +57,7 @@ void ProgressBar::pause()
 {
     if (!isTTY) return;
     {
-        auto state(state_.lock());
+        auto state(state_.lock(always_progresses));
         state->paused++;
         if (state->paused > 1) return; // recursive pause, the update thread is already gone
         updateCV.notify_one();
@@ -68,7 +68,7 @@ void ProgressBar::pause()
 
 void ProgressBar::resetProgress()
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     auto prevPaused = state->paused;
     *state = ProgressBar::State {
         .paused = prevPaused,
@@ -79,21 +79,21 @@ void ProgressBar::resetProgress()
 void ProgressBar::resume()
 {
     if (!isTTY) return;
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     assert(state->paused > 0); // should be paused
     state->paused--;
     if (state->paused > 0) return; // recursive pause, wait for the parents to resume too
     state->haveUpdate = true;
     updateThread = std::thread([&]() {
         setCurrentThreadName("progress bar");
-        auto state(state_.lock());
+        auto state(state_.lock(always_progresses));
         auto nextWakeup = A_LONG_TIME;
         while (state->paused == 0) {
             if (!state->haveUpdate)
-                state.wait_for(updateCV, nextWakeup);
+                state.wait_for(updateCV, nextWakeup, always_progresses);
             eraseProgressDisplay(*state);
             nextWakeup = restoreProgressDisplay(*state);
-            state.wait_for(quitCV, std::chrono::milliseconds(50));
+            state.wait_for(quitCV, std::chrono::milliseconds(50), always_progresses);
         }
         eraseProgressDisplay(*state);
     });
@@ -109,13 +109,13 @@ Logger::BufferState ProgressBar::log(Verbosity lvl, std::string_view s)
     if (lvl > getVerbosity()) {
         return BufferState::HasSpace;
     }
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     return log(*state, lvl, s);
 }
 
 Logger::BufferState ProgressBar::logEI(const ErrorInfo & ei)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
 
     std::stringstream oss;
     showErrorInfo(oss, ei, loggerSettings.showTrace.get());
@@ -140,7 +140,7 @@ Logger::BufferState ProgressBar::startActivityImpl(
     ActivityId parent
 )
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
 
     if (lvl <= getVerbosity() && !s.empty() && type != actBuildWaiting) {
         (void) log(*state, lvl, s + "...");
@@ -222,7 +222,7 @@ bool ProgressBar::hasAncestor(State & state, ActivityType type, ActivityId act)
 
 Logger::BufferState ProgressBar::stopActivityImpl(ActivityId act)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
 
     auto i = state->its.find(act);
     if (i != state->its.end()) {
@@ -246,7 +246,7 @@ Logger::BufferState ProgressBar::stopActivityImpl(ActivityId act)
 Logger::BufferState
 ProgressBar::resultImpl(ActivityId act, ResultType type, const std::vector<Field> & fields)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
 
     if (type == resFileLinked) {
         state->filesLinked++;
@@ -557,7 +557,7 @@ std::string ProgressBar::getStatus(State & state)
 
 void ProgressBar::writeToStdout(std::string_view s)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     if (state->paused == 0) eraseProgressDisplay(*state);
     Logger::writeToStdout(s);
     restoreProgressDisplay(*state);
@@ -565,7 +565,7 @@ void ProgressBar::writeToStdout(std::string_view s)
 
 std::optional<std::string> ProgressBar::ask(std::string_view msg)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     if (state->paused > 0 || !isatty(STDIN_FILENO)) return {};
     eraseProgressDisplay(*state);
     writeLogsToStderr("\e[?2026l"); // end synchronized update

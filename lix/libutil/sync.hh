@@ -106,7 +106,7 @@ public:
          *
          * May spuriously wake up.
          */
-        void wait(std::condition_variable & cv)
+        void wait(std::condition_variable & cv, NeverAsync = {})
         {
             checkLockingInvariants();
             cv.wait(lk);
@@ -118,8 +118,9 @@ public:
          * May spuriously wake up.
          */
         template<class Rep, class Period>
-        std::cv_status wait_for(std::condition_variable & cv,
-            const std::chrono::duration<Rep, Period> & duration)
+        std::cv_status wait_for(
+            std::condition_variable & cv, const std::chrono::duration<Rep, Period> & duration, NeverAsync = {}
+        )
         {
             checkLockingInvariants();
             return cv.wait_for(lk, duration);
@@ -131,9 +132,12 @@ public:
          * returning false will ignore the wakeup.
          */
         template<class Rep, class Period, class Predicate>
-        bool wait_for(std::condition_variable & cv,
+        bool wait_for(
+            std::condition_variable & cv,
             const std::chrono::duration<Rep, Period> & duration,
-            Predicate pred)
+            Predicate pred,
+            NeverAsync = {}
+        )
         {
             checkLockingInvariants();
             return cv.wait_for(lk, duration, pred);
@@ -143,8 +147,11 @@ public:
          * Wait for the given condition variable or until the time point \p duration.
          */
         template<class Clock, class Duration>
-        std::cv_status wait_until(std::condition_variable & cv,
-            const std::chrono::time_point<Clock, Duration> & duration)
+        std::cv_status wait_until(
+            std::condition_variable & cv,
+            const std::chrono::time_point<Clock, Duration> & duration,
+            NeverAsync = {}
+        )
         {
             checkLockingInvariants();
             return cv.wait_until(lk, duration);
@@ -154,7 +161,10 @@ public:
     /**
      * Lock this Sync and return a RAII guard object.
      */
-    Lock lock() { return Lock(*this); }
+    Lock lock(NeverAsync = {})
+    {
+        return Lock(*this);
+    }
 
     std::optional<Lock> tryLock()
     {
@@ -188,7 +198,7 @@ public:
     auto modify(auto && fn)
     {
         // fn cannot *yield*, so it is guaranteed to never deadlock the event loop of locks
-        auto lk = data.lock();
+        auto lk = data.lock(); // NOLINT(lix-never-async)
         return fn(*lk);
     }
 };

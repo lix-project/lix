@@ -36,7 +36,7 @@ namespace nix
             {"https://github.com/NixOS/nixpkgs/archive/master.tar.gz"}
         );
         (void) act.progress(TEST_DONE, TEST_EXPECTED);
-        auto state = progressBar.state_.lock();
+        auto state = progressBar.state_.lock(always_progresses);
         std::string const renderedStatus = progressBar.getStatus(*state);
 
         ASSERT_EQ(renderedStatus, EXPECTED);

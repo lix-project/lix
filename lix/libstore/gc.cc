@@ -485,12 +485,12 @@ class GCOperation {
 
     void addTempRoot(std::string rootHashPart)
     {
-        _shared.lock()->tempRoots.insert(rootHashPart);
+        _shared.lock(always_progresses)->tempRoots.insert(rootHashPart);
     }
 
     void releasePending()
     {
-        auto shared(_shared.lock());
+        auto shared(_shared.lock(always_progresses));
         shared->pending.reset();
         wakeup.notify_all();
     }
@@ -502,7 +502,7 @@ class GCOperation {
      */
     bool markPendingIfPresent(std::string const & hashPart)
     {
-        auto shared(_shared.lock());
+        auto shared(_shared.lock(always_progresses));
         if (shared->tempRoots.count(hashPart)) {
             return false;
         }
@@ -521,7 +521,7 @@ void GCOperation::runServerThread(NeverAsync)
         printDebug("GC roots server shutting down");
         fdServer.close();
         while (true) {
-            auto item = remove_begin(*connections.lock());
+            auto item = remove_begin(*connections.lock(always_progresses));
             if (!item) {
                 break;
             }
@@ -555,7 +555,7 @@ void GCOperation::runServerThread(NeverAsync)
             std::thread clientThread([&, fdClient = std::move(fdClient)](NeverAsync = {}) {
                 setCurrentThreadName("gc server connection");
                 Finally cleanup([&]() {
-                    auto conn(connections.lock());
+                    auto conn(connections.lock(always_progresses));
                     auto i = conn->find(fdClient.get());
                     if (i != conn->end()) {
                         i->second.detach();
@@ -612,7 +612,7 @@ GCOperation::~GCOperation()
 {
     writeFull(shutdownPipe.writeSide.get(), "x", false);
     {
-        auto shared(_shared.lock());
+        auto shared(_shared.lock(always_progresses));
         wakeup.notify_all();
     }
     if (serverThread.joinable()) serverThread.join();

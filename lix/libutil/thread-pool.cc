@@ -26,7 +26,7 @@ void ThreadPool::shutdown()
 {
     std::vector<std::thread> workers;
     {
-        auto state(state_.lock());
+        auto state(state_.lock(always_progresses));
         quit = true;
         std::swap(workers, state->workers);
     }
@@ -43,7 +43,7 @@ void ThreadPool::shutdown()
 
 void ThreadPool::enqueueWithAio(const work_t & t)
 {
-    auto state(state_.lock());
+    auto state(state_.lock(always_progresses));
     if (quit)
         throw ThreadPoolShutDown("cannot enqueue a work item while the thread pool is shutting down");
     state->pending.push(t);
@@ -55,7 +55,7 @@ void ThreadPool::enqueueWithAio(const work_t & t)
 void ThreadPool::process()
 {
     const auto shouldWait = [&] {
-        auto state(state_.lock());
+        auto state(state_.lock(always_progresses));
         state->draining = true;
         return state->active > 0 || !state->pending.empty();
     }();
@@ -66,7 +66,7 @@ void ThreadPool::process()
             quit.wait(false);
         }
 
-        auto state(state_.lock());
+        auto state(state_.lock(always_progresses));
         if (state->exception)
             std::rethrow_exception(state->exception);
 
@@ -84,7 +84,7 @@ void ThreadPool::process()
 kj::Promise<Result<void>> ThreadPool::processAsync()
 try {
     auto [shouldWait, signal] = [&] {
-        auto state = state_.lock();
+        auto state = state_.lock(always_progresses);
         state->draining = true;
         auto pfp = kj::newPromiseAndCrossThreadFulfiller<void>();
         state->anyWorkerExited = std::move(pfp.fulfiller);
@@ -107,7 +107,7 @@ try {
         co_await signal;
     }
 
-    auto state(state_.lock());
+    auto state(state_.lock()); // NOLINT(lix-never-async): we don't yield on this lock
     if (state->exception) {
         std::rethrow_exception(state->exception);
     }
@@ -123,7 +123,7 @@ void ThreadPool::doWork()
     KJ_DEFER({
         quit = true;
         quit.notify_all();
-        if (auto state = state_.lock(); state->anyWorkerExited) {
+        if (auto state = state_.lock(always_progresses); state->anyWorkerExited) {
             (*state->anyWorkerExited)->fulfill();
             state->anyWorkerExited.reset();
         }
@@ -142,7 +142,7 @@ void ThreadPool::doWork()
     while (true) {
         work_t w;
         {
-            auto state(state_.lock());
+            auto state(state_.lock(always_progresses));
 
             if (didWork) {
                 assert(state->active);
@@ -192,7 +192,7 @@ void ThreadPool::doWork()
                     return;
                 }
 
-                state.wait(work);
+                state.wait(work, always_progresses);
             }
 
             w = std::move(state->pending.front());
