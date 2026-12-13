@@ -4,7 +4,6 @@
 #include "lix/libstore/remote-store-connection.hh"
 #include "lix/libstore/client-settings.hh"
 #include "lix/libstore/worker-protocol.hh"
-#include "lix/libutil/pool.hh"
 #include "lix/libstore/ssh.hh"
 #include "lix/libutil/result.hh"
 #include "lix/libutil/strings.hh"

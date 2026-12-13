@@ -64,7 +64,6 @@ libutil_tests_sources = files(
   'libutil/lru-cache.cc',
   'libutil/monitor-fd.cc',
   'libutil/paths-setting.cc',
-  'libutil/pool.cc',
   'libutil/references.cc',
   'libutil/rpc.cc',
   'libutil/rust.cc',

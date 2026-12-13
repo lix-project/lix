@@ -9,7 +9,6 @@
 #include "lix/libutil/async-io.hh"
 #include "lix/libutil/file-descriptor.hh"
 #include "lix/libutil/io-buffer.hh"
-#include "lix/libutil/pool.hh"
 #include "lix/libutil/result.hh"
 #include "lix/libutil/serialise-async.hh"
 #include "lix/libutil/serialise.hh"

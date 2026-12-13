@@ -22,7 +22,6 @@
 #include "lix/libutil/archive.hh"
 #include "lix/libstore/globals.hh"
 #include "lix/libstore/derivations.hh"
-#include "lix/libutil/pool.hh"
 #include "lix/libutil/finally.hh"
 #include "lix/libutil/logging.hh"
 #include "lix/libstore/filetransfer.hh"

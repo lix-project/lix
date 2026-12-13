@@ -7,7 +7,6 @@
 
 #include "lix/libutil/archive.hh"
 #include "lix/libutil/async-io.hh"
-#include "lix/libutil/pool.hh"
 
 #include <atomic>
 

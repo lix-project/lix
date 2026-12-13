@@ -117,7 +117,6 @@ libutil_headers = files(
   'monitor-fd.hh',
   'namespaces.hh',
   'notifying-counter.hh',
-  'pool.hh',
   'position.hh',
   'print-elided.hh',
   'processes.hh',
