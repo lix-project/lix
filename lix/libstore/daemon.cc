@@ -130,8 +130,9 @@ struct TunnelLogger : public Logger
         auto state(state_.lock());
         state->canSendStderr = true;
 
-        for (auto & msg : state->pendingMsgs)
+        for (auto & msg : state->pendingMsgs) {
             to(msg);
+        }
 
         state->pendingMsgs.clear();
 
@@ -146,9 +147,9 @@ struct TunnelLogger : public Logger
 
         state->canSendStderr = false;
 
-        if (!ex)
+        if (!ex) {
             to << STDERR_LAST;
-        else {
+        } else {
             to << STDERR_ERROR << *ex;
         }
     }

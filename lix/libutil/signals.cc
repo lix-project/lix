@@ -138,8 +138,9 @@ void triggerInterrupt()
             {
                 auto interruptCallbacks(callbacks->lock());
                 auto lb = interruptCallbacks->callbacks.lower_bound(i);
-                if (lb == interruptCallbacks->callbacks.end())
+                if (lb == interruptCallbacks->callbacks.end()) {
                     break;
+                }
 
                 callback = lb->second;
                 i = lb->first + 1;

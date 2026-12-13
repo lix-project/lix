@@ -34,8 +34,7 @@ struct AttrDb
 
     std::unique_ptr<Sync<State>> _state;
 
-    AttrDb(const Hash & fingerprint)
-        : _state(std::make_unique<Sync<State>>())
+    AttrDb(const Hash & fingerprint) : _state(std::make_unique<Sync<State>>())
     {
         auto state(_state->lock());
 
@@ -49,16 +48,18 @@ struct AttrDb
         state->db.exec(schema, always_progresses);
 
         state->insertAttribute = state->db.create(
-            "insert or replace into Attributes(parent, name, type, value) values (?, ?, ?, ?)");
+            "insert or replace into Attributes(parent, name, type, value) values (?, ?, ?, ?)"
+        );
 
         state->insertAttributeWithContext = state->db.create(
-            "insert or replace into Attributes(parent, name, type, value, context) values (?, ?, ?, ?, ?)");
+            "insert or replace into Attributes(parent, name, type, value, context) values (?, ?, ?, ?, ?)"
+        );
 
         state->queryAttribute = state->db.create(
-            "select rowid, type, value, context from Attributes where parent = ? and name = ?");
+            "select rowid, type, value, context from Attributes where parent = ? and name = ?"
+        );
 
-        state->queryAttributes = state->db.create(
-            "select name from Attributes where parent = ?");
+        state->queryAttributes = state->db.create("select name from Attributes where parent = ?");
 
         state->txn = std::make_unique<SQLiteTxn>(state->db.beginTransaction());
     }
@@ -67,8 +68,9 @@ struct AttrDb
     {
         try {
             auto state(_state->lock());
-            if (!failed)
+            if (!failed) {
                 state->txn->commit();
+            }
             state->txn.reset();
         } catch (...) {
             ignoreExceptionInDestructor();
@@ -78,7 +80,9 @@ struct AttrDb
     template<typename F>
     AttrId doSQLite(F && fun)
     {
-        if (failed) return 0;
+        if (failed) {
+            return 0;
+        }
         try {
             return fun();
         } catch (SQLiteError &) {
@@ -88,116 +92,117 @@ struct AttrDb
         }
     }
 
-    AttrId setAttrs(
-        AttrKey key,
-        const fullattr_t & attrs)
+    AttrId setAttrs(AttrKey key, const fullattr_t & attrs)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::FullAttrs)
                 (0, false).exec();
+            // clang-format on
 
             AttrId rowId = state->db.getLastInsertedRowId();
             assert(rowId);
 
-            for (auto & attr : attrs.p)
+            for (auto & attr : attrs.p) {
+                // clang-format off
                 state->insertAttribute.use()
                     (rowId)
                     (attr)
                     (AttrType::Placeholder)
                     (0, false).exec();
+                // clang-format on
+            }
 
             return rowId;
         });
     }
 
-    AttrId setString(
-        AttrKey key,
-        std::string_view s,
-        const char * * context = nullptr)
+    AttrId setString(AttrKey key, std::string_view s, const char ** context = nullptr)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
             if (context) {
                 std::string ctx;
-                for (const char * * p = context; *p; ++p) {
-                    if (p != context) ctx.push_back(' ');
+                for (const char ** p = context; *p; ++p) {
+                    if (p != context) {
+                        ctx.push_back(' ');
+                    }
                     ctx.append(*p);
                 }
+                // clang-format off
                 state->insertAttributeWithContext.use()
                     (key.first)
                     (key.second)
                     (AttrType::String)
                     (s)
                     (ctx).exec();
+                // clang-format on
             } else {
+                // clang-format off
                 state->insertAttribute.use()
                     (key.first)
                     (key.second)
                     (AttrType::String)
                 (s).exec();
+                // clang-format on
             }
 
             return state->db.getLastInsertedRowId();
         });
     }
 
-    AttrId setBool(
-        AttrKey key,
-        bool b)
+    AttrId setBool(AttrKey key, bool b)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Bool)
                 (b ? 1 : 0).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
     }
 
-    AttrId setInt(
-        AttrKey key,
-        int n)
+    AttrId setInt(AttrKey key, int n)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Int)
                 (n).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
     }
 
-    AttrId setListOfStrings(
-        AttrKey key,
-        const std::vector<std::string> & l)
+    AttrId setListOfStrings(AttrKey key, const std::vector<std::string> & l)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::ListOfStrings)
                 (concatStringsSep("\t", l)).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
@@ -205,15 +210,16 @@ struct AttrDb
 
     AttrId setPlaceholder(AttrKey key)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Placeholder)
                 (0, false).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
@@ -221,15 +227,16 @@ struct AttrDb
 
     AttrId setMissing(AttrKey key)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Missing)
                 (0, false).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
@@ -237,15 +244,16 @@ struct AttrDb
 
     AttrId setMisc(AttrKey key)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Misc)
                 (0, false).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
@@ -253,15 +261,16 @@ struct AttrDb
 
     AttrId setFailed(AttrKey key)
     {
-        return doSQLite([&]()
-        {
+        return doSQLite([&]() {
             auto state(_state->lock());
 
+            // clang-format off
             state->insertAttribute.use()
                 (key.first)
                 (key.second)
                 (AttrType::Failed)
                 (0, false).exec();
+            // clang-format on
 
             return state->db.getLastInsertedRowId();
         });
@@ -272,43 +281,48 @@ struct AttrDb
         auto state(_state->lock());
 
         auto queryAttribute(state->queryAttribute.use()(key.first)(key.second));
-        if (!queryAttribute.next()) return {};
+        if (!queryAttribute.next()) {
+            return {};
+        }
 
         auto rowId = (AttrId) queryAttribute.getInt(0);
         auto type = (AttrType) queryAttribute.getInt(1);
 
         switch (type) {
-            case AttrType::Placeholder:
-                return {{rowId, placeholder_t()}};
-            case AttrType::FullAttrs: {
-                // FIXME: expensive, should separate this out.
-                fullattr_t attrs;
-                auto queryAttributes(state->queryAttributes.use()(rowId));
-                while (queryAttributes.next())
-                    attrs.p.emplace_back(queryAttributes.getStr(0));
-                return {{rowId, attrs}};
+        case AttrType::Placeholder:
+            return {{rowId, placeholder_t()}};
+        case AttrType::FullAttrs: {
+            // FIXME: expensive, should separate this out.
+            fullattr_t attrs;
+            auto queryAttributes(state->queryAttributes.use()(rowId));
+            while (queryAttributes.next()) {
+                attrs.p.emplace_back(queryAttributes.getStr(0));
             }
-            case AttrType::String: {
-                NixStringContext context;
-                if (!queryAttribute.isNull(3))
-                    for (auto & s : tokenizeString<std::vector<std::string>>(queryAttribute.getStr(3), ";"))
-                        context.insert(NixStringContextElem::parse(s));
-                return {{rowId, string_t{queryAttribute.getStr(2), context}}};
+            return {{rowId, attrs}};
+        }
+        case AttrType::String: {
+            NixStringContext context;
+            if (!queryAttribute.isNull(3)) {
+                for (auto & s : tokenizeString<std::vector<std::string>>(queryAttribute.getStr(3), ";")) {
+                    context.insert(NixStringContextElem::parse(s));
+                }
             }
-            case AttrType::Bool:
-                return {{rowId, queryAttribute.getInt(2) != 0}};
-            case AttrType::Int:
-                return {{rowId, int_t{NixInt{queryAttribute.getInt(2)}}}};
-            case AttrType::ListOfStrings:
-                return {{rowId, tokenizeString<std::vector<std::string>>(queryAttribute.getStr(2), "\t")}};
-            case AttrType::Missing:
-                return {{rowId, missing_t()}};
-            case AttrType::Misc:
-                return {{rowId, misc_t()}};
-            case AttrType::Failed:
-                return {{rowId, failed_t()}};
-            default:
-                throw Error("unexpected type in evaluation cache");
+            return {{rowId, string_t{queryAttribute.getStr(2), context}}};
+        }
+        case AttrType::Bool:
+            return {{rowId, queryAttribute.getInt(2) != 0}};
+        case AttrType::Int:
+            return {{rowId, int_t{NixInt{queryAttribute.getInt(2)}}}};
+        case AttrType::ListOfStrings:
+            return {{rowId, tokenizeString<std::vector<std::string>>(queryAttribute.getStr(2), "\t")}};
+        case AttrType::Missing:
+            return {{rowId, missing_t()}};
+        case AttrType::Misc:
+            return {{rowId, misc_t()}};
+        case AttrType::Failed:
+            return {{rowId, failed_t()}};
+        default:
+            throw Error("unexpected type in evaluation cache");
         }
     }
 };

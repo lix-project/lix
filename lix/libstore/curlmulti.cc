@@ -249,8 +249,9 @@ void CurlMulti::enqueueItem(std::shared_ptr<TransferItem> item)
 
     {
         auto state(state_.lock());
-        if (state->quitting)
+        if (state->quitting) {
             throw nix::Error("cannot enqueue download request because the download thread is shutting down");
+        }
         state->incoming.push_back(item);
         wakeup(*state);
     }

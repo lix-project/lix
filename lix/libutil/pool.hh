@@ -140,8 +140,9 @@ public:
             if (!r) return;
             {
                 auto state_(pool.state.lock());
-                if (!bad)
+                if (!bad) {
                     state_->idle.push_back(ref<R>::unsafeFromPtr(r));
+                }
                 assert(state_->inUse);
                 state_->inUse--;
                 state_->notify();

@@ -553,10 +553,7 @@ try {
             co_return h->second;
         }
     }
-    auto h = TRY_AWAIT(hashDerivationModulo(
-        store,
-        TRY_AWAIT(store.readInvalidDerivation(drvPath)),
-        false));
+    auto h = TRY_AWAIT(hashDerivationModulo(store, TRY_AWAIT(store.readInvalidDerivation(drvPath)), false));
     // Cache it
     drvHashes.lock()->insert_or_assign(drvPath, h);
     co_return h;

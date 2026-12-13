@@ -53,7 +53,6 @@ create table if not exists LastPurge (
 class NarInfoDiskCacheImpl : public NarInfoDiskCache
 {
 public:
-
     /* How often to purge expired entries from the cache. */
     const int purgeInterval = 24 * 3600;
 
@@ -71,8 +70,7 @@ public:
     struct State
     {
         SQLite db;
-        SQLiteStmt insertCache, queryCache, insertNAR, insertMissingNAR, queryNAR, purgeCache,
-            removeNarInfo;
+        SQLiteStmt insertCache, queryCache, insertNAR, insertMissingNAR, queryNAR, purgeCache, removeNarInfo;
         std::map<std::string, Cache> caches;
     };
 
@@ -90,6 +88,7 @@ public:
 
         state->db.exec(schema, always_progresses);
 
+        // clang-format off
         state->insertCache = state->db.create(
             "insert into BinaryCaches(url, timestamp, storeDir, wantMassQuery, priority) values (?1, ?2, ?3, ?4, ?5) on conflict (url) do update set timestamp = ?2, storeDir = ?3, wantMassQuery = ?4, priority = ?5 returning id;");
 
@@ -108,37 +107,45 @@ public:
 
         state->removeNarInfo =
             state->db.create("delete from NARs where hashPart = ? and cache = ?");
+        // clang-format on
 
         /* Periodically purge expired entries from the database. */
-        retrySQLite([&]() {
-            auto now = time(0);
+        retrySQLite(
+            [&]() {
+                auto now = time(0);
 
-            SQLiteStmt queryLastPurge = state->db.create("select value from LastPurge");
-            auto queryLastPurge_(queryLastPurge.use());
+                SQLiteStmt queryLastPurge = state->db.create("select value from LastPurge");
+                auto queryLastPurge_(queryLastPurge.use());
 
-            if (!queryLastPurge_.next() || queryLastPurge_.getInt(0) < now - purgeInterval) {
-                state->db.create(
-                    "delete from NARs where ((present = 0 and timestamp < ?) or (present = 1 and timestamp < ?))")
-                    .use()
-                    // Use a minimum TTL to prevent --refresh from
-                    // nuking the entire disk cache.
-                    (now - std::max(settings.ttlNegativeNarInfoCache.get(), 3600U))
-                    (now - std::max(settings.ttlPositiveNarInfoCache.get(), 30 * 24 * 3600U))
-                    .exec();
+                if (!queryLastPurge_.next() || queryLastPurge_.getInt(0) < now - purgeInterval) {
+                    // clang-format off
+                    state->db.create(
+                        "delete from NARs where ((present = 0 and timestamp < ?) or (present = 1 and timestamp < ?))")
+                        .use()
+                        // Use a minimum TTL to prevent --refresh from
+                        // nuking the entire disk cache.
+                        (now - std::max(settings.ttlNegativeNarInfoCache.get(), 3600U))
+                        (now - std::max(settings.ttlPositiveNarInfoCache.get(), 30 * 24 * 3600U))
+                        .exec();
+                    // clang-format on
 
-                printDebug("deleted %d entries from the NAR info disk cache", state->db.getRowsChanged());
+                    printDebug("deleted %d entries from the NAR info disk cache", state->db.getRowsChanged());
 
-                state->db.create(
-                    "insert or replace into LastPurge(dummy, value) values ('', ?)")
-                    .use()(now).exec();
-            }
-        }, always_progresses);
+                    state->db.create("insert or replace into LastPurge(dummy, value) values ('', ?)")
+                        .use()(now)
+                        .exec();
+                }
+            },
+            always_progresses
+        );
     }
 
     Cache & getCache(State & state, const std::string & uri)
     {
         auto i = state.caches.find(uri);
-        if (i == state.caches.end()) abort();
+        if (i == state.caches.end()) {
+            abort();
+        }
         return i->second;
     }
 
@@ -149,9 +156,10 @@ private:
         auto i = state.caches.find(uri);
         if (i == state.caches.end()) {
             auto queryCache(state.queryCache.use()(uri)(time(0) - cacheInfoTtl));
-            if (!queryCache.next())
+            if (!queryCache.next()) {
                 return std::nullopt;
-            auto cache = Cache {
+            }
+            auto cache = Cache{
                 .id = (int) queryCache.getInt(0),
                 .storeDir = queryCache.getStr(1),
                 .wantMassQuery = queryCache.getInt(2) != 0,
@@ -165,94 +173,113 @@ private:
 public:
     int createCache(const std::string & uri, const Path & storeDir, bool wantMassQuery, int priority) override
     {
-        return retrySQLite([&]() {
-            auto state(_state.lock());
-            SQLiteTxn txn = state->db.beginTransaction();
+        return retrySQLite(
+            [&]() {
+                auto state(_state.lock());
+                SQLiteTxn txn = state->db.beginTransaction();
 
-            // To avoid the race, we have to check if maybe someone hasn't yet created
-            // the cache for this URI in the meantime.
-            auto cache(queryCacheRaw(*state, uri));
+                // To avoid the race, we have to check if maybe someone hasn't yet created
+                // the cache for this URI in the meantime.
+                auto cache(queryCacheRaw(*state, uri));
 
-            if (cache)
-                return cache->id;
+                if (cache) {
+                    return cache->id;
+                }
 
-            Cache ret {
-                .id = -1, // set below
-                .storeDir = storeDir,
-                .wantMassQuery = wantMassQuery,
-                .priority = priority,
-            };
+                Cache ret{
+                    .id = -1, // set below
+                    .storeDir = storeDir,
+                    .wantMassQuery = wantMassQuery,
+                    .priority = priority,
+                };
 
-            {
-                auto r(state->insertCache.use()(uri)(time(0))(storeDir)(wantMassQuery)(priority));
-                assert(r.next());
-                ret.id = (int) r.getInt(0);
-            }
+                {
+                    auto r(state->insertCache.use()(uri)(time(0))(storeDir) (wantMassQuery) (priority));
+                    assert(r.next());
+                    ret.id = (int) r.getInt(0);
+                }
 
-            state->caches[uri] = ret;
+                state->caches[uri] = ret;
 
-            txn.commit();
-            return ret.id;
-        }, always_progresses);
+                txn.commit();
+                return ret.id;
+            },
+            always_progresses
+        );
     }
 
     std::optional<CacheInfo> upToDateCacheExists(const std::string & uri) override
     {
-        return retrySQLite([&]() -> std::optional<CacheInfo> {
-            auto state(_state.lock());
-            auto cache(queryCacheRaw(*state, uri));
-            if (!cache)
-                return std::nullopt;
-            return CacheInfo {
-                .id = cache->id,
-                .wantMassQuery = cache->wantMassQuery,
-                .priority = cache->priority
-            };
-        }, always_progresses);
+        return retrySQLite(
+            [&]() -> std::optional<CacheInfo> {
+                auto state(_state.lock());
+                auto cache(queryCacheRaw(*state, uri));
+                if (!cache) {
+                    return std::nullopt;
+                }
+                return CacheInfo{
+                    .id = cache->id,
+                    .wantMassQuery = cache->wantMassQuery,
+                    .priority = cache->priority,
+                };
+            },
+            always_progresses
+        );
     }
 
-    std::pair<Outcome, std::shared_ptr<NarInfo>> lookupNarInfo(
-        const std::string & uri, const std::string & hashPart) override
+    std::pair<Outcome, std::shared_ptr<NarInfo>>
+    lookupNarInfo(const std::string & uri, const std::string & hashPart) override
     {
-        return retrySQLite([&]() -> std::pair<Outcome, std::shared_ptr<NarInfo>> {
-            auto state(_state.lock());
+        return retrySQLite(
+            [&]() -> std::pair<Outcome, std::shared_ptr<NarInfo>> {
+                auto state(_state.lock());
 
-            auto & cache(getCache(*state, uri));
+                auto & cache(getCache(*state, uri));
 
-            auto now = time(0);
+                auto now = time(0);
 
-            auto queryNAR(state->queryNAR.use()
-                (cache.id)
-                (hashPart)
-                (now - settings.ttlNegativeNarInfoCache)
-                (now - settings.ttlPositiveNarInfoCache));
+                // clang-format off
+                auto queryNAR(state->queryNAR.use()
+                    (cache.id)
+                    (hashPart)
+                    (now - settings.ttlNegativeNarInfoCache)
+                    (now - settings.ttlPositiveNarInfoCache));
+                // clang-format on
 
-            if (!queryNAR.next())
-                return {oUnknown, 0};
+                if (!queryNAR.next()) {
+                    return {oUnknown, 0};
+                }
 
-            if (!queryNAR.getInt(0))
-                return {oInvalid, 0};
+                if (!queryNAR.getInt(0)) {
+                    return {oInvalid, 0};
+                }
 
-            auto namePart = queryNAR.getStr(1);
-            auto narInfo = make_ref<NarInfo>(
-                StorePath(hashPart + "-" + namePart),
-                Hash::parseAnyPrefixed(queryNAR.getStr(6)));
-            narInfo->url = queryNAR.getStr(2);
-            narInfo->compression = queryNAR.getStr(3);
-            if (!queryNAR.isNull(4))
-                narInfo->fileHash = Hash::parseAnyPrefixed(queryNAR.getStr(4));
-            narInfo->fileSize = queryNAR.getInt(5);
-            narInfo->narSize = queryNAR.getInt(7);
-            for (auto & r : tokenizeString<Strings>(queryNAR.getStr(8), " "))
-                narInfo->references.insert(StorePath(r));
-            if (!queryNAR.isNull(9))
-                narInfo->deriver = StorePath(queryNAR.getStr(9));
-            for (auto & sig : tokenizeString<Strings>(queryNAR.getStr(10), " "))
-                narInfo->sigs.insert(sig);
-            narInfo->ca = ContentAddress::parseOpt(queryNAR.getStr(11));
+                auto namePart = queryNAR.getStr(1);
+                auto narInfo = make_ref<NarInfo>(
+                    StorePath(hashPart + "-" + namePart), Hash::parseAnyPrefixed(queryNAR.getStr(6))
+                );
+                narInfo->url = queryNAR.getStr(2);
+                narInfo->compression = queryNAR.getStr(3);
+                if (!queryNAR.isNull(4)) {
+                    narInfo->fileHash = Hash::parseAnyPrefixed(queryNAR.getStr(4));
+                }
+                narInfo->fileSize = queryNAR.getInt(5);
+                narInfo->narSize = queryNAR.getInt(7);
+                for (auto & r : tokenizeString<Strings>(queryNAR.getStr(8), " ")) {
+                    narInfo->references.insert(StorePath(r));
+                }
+                if (!queryNAR.isNull(9)) {
+                    narInfo->deriver = StorePath(queryNAR.getStr(9));
+                }
+                for (auto & sig : tokenizeString<Strings>(queryNAR.getStr(10), " ")) {
+                    narInfo->sigs.insert(sig);
+                }
+                narInfo->ca = ContentAddress::parseOpt(queryNAR.getStr(11));
 
-            return {oValid, narInfo};
-        }, always_progresses);
+                return {oValid, narInfo};
+            },
+            always_progresses
+        );
     }
 
     void removeNarInfo(const std::string & uri, const std::string & hashPart) override
@@ -268,30 +295,30 @@ public:
     }
 
     void upsertNarInfo(
-        const std::string & uri, const std::string & hashPart,
-        std::shared_ptr<const ValidPathInfo> info) override
+        const std::string & uri, const std::string & hashPart, std::shared_ptr<const ValidPathInfo> info
+    ) override
     {
-        retrySQLite([&]() {
-            auto state(_state.lock());
+        retrySQLite(
+            [&]() {
+                auto state(_state.lock());
 
-            auto & cache(getCache(*state, uri));
+                auto & cache(getCache(*state, uri));
 
-            // Positive cache entries have complicated lifecycle rules
-            // with respect to invalidation Lix do not implement for simplicity reasons.
-            // After a quite study, with all the parallelism work, Lix would gain
-            // meager ~15-30s over a 5000 paths fetch over a 50ms RTT link.
-            // We have deemed the complexity of getting this performance not worth it
-            // in the current architecture.
-            // See https://gerrit.lix.systems/c/lix/+/6514/1
-            // for an historical attempt to introduce invalidation.
+                // Positive cache entries have complicated lifecycle rules
+                // with respect to invalidation Lix do not implement for simplicity reasons.
+                // After a quite study, with all the parallelism work, Lix would gain
+                // meager ~15-30s over a 5000 paths fetch over a 50ms RTT link.
+                // We have deemed the complexity of getting this performance not worth it
+                // in the current architecture.
+                // See https://gerrit.lix.systems/c/lix/+/6514/1
+                // for an historical attempt to introduce invalidation.
 
-            if (!info) {
-                state->insertMissingNAR.use()
-                    (cache.id)
-                    (hashPart)
-                    (time(0)).exec();
-            }
-        }, always_progresses);
+                if (!info) {
+                    state->insertMissingNAR.use()(cache.id)(hashPart) (time(0)).exec();
+                }
+            },
+            always_progresses
+        );
     }
 };
 
