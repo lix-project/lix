@@ -166,6 +166,33 @@ public:
     }
 };
 
+/**
+ * a variant of `Sync` that only exposes a single operation, `modify`. a `SyncCell` is very
+ * similar to `std::atomic` in that the wrapped value can be accessed via read-modify-write
+ * operations only with no visible locks on the value ever being taken, but differs in that
+ * the read-modify-write operation is fully customizable. it's like STM, but not as useful.
+ */
+template<class T>
+class SyncCell
+{
+private:
+    Sync<T> data;
+
+public:
+    SyncCell() = default;
+    explicit SyncCell(T && data) : data(std::forward<T>(data)) {}
+
+    /**
+     * run `fn` with a reference to the contained data and passes through its return value.
+     */
+    auto modify(auto && fn)
+    {
+        // fn cannot *yield*, so it is guaranteed to never deadlock the event loop of locks
+        auto lk = data.lock();
+        return fn(*lk);
+    }
+};
+
 template<class T>
 class Sync<T, AsyncMutex> : private Sync<T, std::mutex>
 {
