@@ -33,7 +33,7 @@ public:
 public:
     std::unique_ptr<CURLM, decltype([](auto * m) { curl_multi_cleanup(m); })> curlm;
     const unsigned int baseRetryTimeMs;
-    Sync<State> state_;
+    SyncCell<State> state_;
     std::thread workerThread;
 
     // Specials.

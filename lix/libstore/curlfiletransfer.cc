@@ -381,20 +381,24 @@ try {
             signal.reset();
         }
 
-        auto state(transfer->downloadState.lock());
-
-        if (!state->data.empty()) {
-            chunk = std::exchange(state->data, {});
-            buffered = chunk;
-            totalReceived += chunk.size();
-            parent->unpause(transfer);
-        } else if (state->exc) {
-            std::rethrow_exception(state->exc);
-        } else if (state->done) {
+        auto done = transfer->downloadState.modify([&](auto & state) {
+            if (!state.data.empty()) {
+                chunk = std::exchange(state.data, {});
+                buffered = chunk;
+                totalReceived += chunk.size();
+                parent->unpause(transfer);
+            } else if (state.exc) {
+                std::rethrow_exception(state.exc);
+            } else if (state.done) {
+                return true;
+            } else {
+                parent->unpause(transfer);
+                signal = state.wait();
+            }
+            return false;
+        });
+        if (done) {
             co_return false;
-        } else {
-            parent->unpause(transfer);
-            signal = state->wait();
         }
     }
 

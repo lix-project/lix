@@ -54,7 +54,7 @@ public:
     FileTransferResult result;
     Activity act;
     std::unique_ptr<FILE, decltype([](FILE * f) { fclose(f); })> uploadData;
-    Sync<DownloadState> downloadState;
+    SyncCell<DownloadState> downloadState;
     bool headersDone = false;
     bool metadataReturned = false;
     kj::Own<kj::CrossThreadPromiseFulfiller<Result<FileTransferResult>>> metadataPromise;

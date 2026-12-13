@@ -30,7 +30,7 @@ ref<FileTransfer> getFileTransfer()
 {
     static ref<curlFileTransfer> fileTransfer = makeCurlFileTransfer({});
 
-    if (fileTransfer->multi->state_.lock()->quitting) {
+    if (fileTransfer->multi->state_.modify([](auto & ft) { return ft.quitting; })) {
         fileTransfer = makeCurlFileTransfer({});
     }
 

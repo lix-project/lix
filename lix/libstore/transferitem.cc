@@ -246,13 +246,14 @@ bool TransferItem::acceptsRanges()
 
 void TransferItem::failEx(std::exception_ptr ex)
 {
-    auto state = downloadState.lock();
-    assert(!state->done && !state->exc);
-    if (!metadataReturned) {
-        metadataPromise->fulfill(ex);
-    }
-    state->exc = ex;
-    state->signal();
+    downloadState.modify([&](auto & state) {
+        assert(!state.done && !state.exc);
+        if (!metadataReturned) {
+            metadataPromise->fulfill(ex);
+        }
+        state.exc = ex;
+        state.signal();
+    });
 }
 
 void TransferItem::maybeFinishSetup()
@@ -285,18 +286,18 @@ size_t TransferItem::writeCallback(void * contents, size_t size, size_t nmemb)
     try {
         maybeFinishSetup();
 
-        auto state = downloadState.lock();
+        return downloadState.modify([&](auto & state) -> size_t {
+            // when the buffer is full (as determined by a historical magic value) we
+            // pause the transfer and wait for the receiver to unpause it when ready.
+            if (successfulStatuses.count(getHTTPStatus()) && state.data.size() > 1024ul * 1024) {
+                return CURL_WRITEFUNC_PAUSE;
+            }
 
-        // when the buffer is full (as determined by a historical magic value) we
-        // pause the transfer and wait for the receiver to unpause it when ready.
-        if (successfulStatuses.count(getHTTPStatus()) && state->data.size() > 1024ul * 1024) {
-            return CURL_WRITEFUNC_PAUSE;
-        }
-
-        state->data.append(static_cast<const char *>(contents), realSize);
-        state->signal();
-        bodySize += realSize;
-        return realSize;
+            state.data.append(static_cast<const char *>(contents), realSize);
+            state.signal();
+            bodySize += realSize;
+            return realSize;
+        });
     } catch (...) {
         callbackException = std::current_exception();
         return CURL_WRITEFUNC_ERROR;
@@ -422,9 +423,10 @@ void TransferItem::finish(CURLcode code)
     else if (code == CURLE_OK && successfulStatuses.count(httpStatus))
     {
         (void) act.progress(bodySize, bodySize);
-        auto state = downloadState.lock();
-        state->done = true;
-        state->signal();
+        downloadState.modify([](auto & state) {
+            state.done = true;
+            state.signal();
+        });
     }
 
     else
@@ -482,7 +484,7 @@ void TransferItem::finish(CURLcode code)
 
         std::optional<std::string> response;
         if (!successfulStatuses.count(httpStatus)) {
-            response = std::move(downloadState.lock()->data);
+            response = downloadState.modify([](auto & state) { return std::exchange(state.data, {}); });
         }
 
         auto textualError = [](const char * errbuf, CURLcode code) -> const char * {

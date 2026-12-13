@@ -86,24 +86,27 @@ CurlMulti::~CurlMulti()
 
 void CurlMulti::unpause(const std::shared_ptr<TransferItem> & transfer)
 {
-    auto lock = state_.lock();
-    lock->unpause.push_back(transfer);
-    wakeup(*lock);
+    state_.modify([&](auto & lock) {
+        lock.unpause.push_back(transfer);
+        wakeup(lock);
+    });
 }
 
 void CurlMulti::cancel(const std::shared_ptr<TransferItem> & transfer)
 {
     std::promise<void> promise;
     auto wait = promise.get_future();
-    {
-        auto lock = state_.lock();
-        if (lock->quitting) {
-            return;
+    bool quitting = state_.modify([&](auto & lock) {
+        if (lock.quitting) {
+            return true;
         }
-        lock->cancel[transfer] = std::move(promise);
-        wakeup(*lock);
+        lock.cancel[transfer] = std::move(promise);
+        wakeup(lock);
+        return false;
+    });
+    if (!quitting) {
+        wait.get();
     }
-    wait.get();
 }
 
 void CurlMulti::wakeup(State & locked)
@@ -116,9 +119,10 @@ void CurlMulti::wakeup(State & locked)
 void CurlMulti::stopWorkerThread()
 {
     /* Signal the worker thread to exit. */
-    auto state(state_.lock());
-    state->quit();
-    wakeup(*state);
+    state_.modify([&](auto & state) {
+        state.quit();
+        wakeup(state);
+    });
 }
 
 void CurlMulti::workerThreadMain()
@@ -139,8 +143,7 @@ void CurlMulti::workerThreadMain()
             item->finish(CURLE_ABORTED_BY_CALLBACK);
         }
 
-        auto lock = state_.lock();
-        lock->quit();
+        state_.modify([](auto & lock) { lock.quit(); });
     });
 
     bool quit = false;
@@ -170,7 +173,7 @@ void CurlMulti::workerThreadMain()
         }
 
         {
-            auto cancel = [&] { return std::exchange(state_.lock()->cancel, {}); }();
+            auto cancel = state_.modify([](auto & state) { return std::exchange(state.cancel, {}); });
             for (auto & [item, promise] : cancel) {
                 curl_multi_remove_handle(curlm.get(), item->req.get());
                 items.erase(item->req.get());
@@ -188,13 +191,12 @@ void CurlMulti::workerThreadMain()
 
         timeoutMs = 10'000;
 
-        {
-            auto state(state_.lock());
-            incoming = std::exchange(state->incoming, {});
-            unpause = std::exchange(state->unpause, {});
-            haveWork = std::exchange(state->workAvailable, false);
-            quit = state->quitting;
-        }
+        state_.modify([&](auto & state) {
+            incoming = std::exchange(state.incoming, {});
+            unpause = std::exchange(state.unpause, {});
+            haveWork = std::exchange(state.workAvailable, false);
+            quit = state.quitting;
+        });
 
         for (auto & item : incoming) {
             printDebug("starting %s of %s", item->verb(), item->uri);
@@ -237,7 +239,7 @@ void CurlMulti::workerThreadEntry()
         printError("unexpected error in download thread");
     }
 
-    state_.lock()->quit();
+    state_.modify([](auto & state) { state.quit(); });
 }
 
 void CurlMulti::enqueueItem(std::shared_ptr<TransferItem> item)
@@ -247,14 +249,13 @@ void CurlMulti::enqueueItem(std::shared_ptr<TransferItem> item)
         && !item->uri.starts_with("https://"))
         throw nix::Error("uploading to '%s' is not supported", item->uri);
 
-    {
-        auto state(state_.lock());
-        if (state->quitting) {
+    state_.modify([&](auto & state) {
+        if (state.quitting) {
             throw nix::Error("cannot enqueue download request because the download thread is shutting down");
         }
-        state->incoming.push_back(item);
-        wakeup(*state);
-    }
+        state.incoming.push_back(item);
+        wakeup(state);
+    });
 }
 
 } // namespace nix
