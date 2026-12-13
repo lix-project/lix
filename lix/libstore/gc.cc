@@ -460,7 +460,7 @@ class GCOperation {
         std::optional<std::string> pending;
     };
 
-    void runServerThread();
+    void runServerThread(NeverAsync = {});
 
     std::condition_variable wakeup;
     Sync<Shared> _shared;
@@ -477,7 +477,7 @@ class GCOperation {
 
         makeNonBlocking(fdServer.get());
 
-        serverThread = std::thread([this]() {
+        serverThread = std::thread([this](NeverAsync = {}) {
             setCurrentThreadName("gc server");
             runServerThread();
         });
@@ -513,7 +513,7 @@ class GCOperation {
     ~GCOperation();
 };
 
-void GCOperation::runServerThread()
+void GCOperation::runServerThread(NeverAsync)
 {
     Sync<std::map<int, std::thread>> connections;
 
@@ -552,7 +552,7 @@ void GCOperation::runServerThread()
 
             /* Process the connection in a separate thread. */
             auto fdClient_ = fdClient.get();
-            std::thread clientThread([&, fdClient = std::move(fdClient)]() {
+            std::thread clientThread([&, fdClient = std::move(fdClient)](NeverAsync = {}) {
                 setCurrentThreadName("gc server connection");
                 Finally cleanup([&]() {
                     auto conn(connections.lock());
