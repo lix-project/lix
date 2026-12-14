@@ -40,7 +40,11 @@ public:
 
         std::shared_ptr<TransferItem> transfer;
         FileTransferResult metadata;
+
+        // Data handed to the caller
         std::string chunk;
+
+        // View into `chunk`
         std::string_view buffered;
 
         const size_t tries = fileTransferSettings.tries;

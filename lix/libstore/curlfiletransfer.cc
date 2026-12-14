@@ -383,7 +383,9 @@ try {
 
         auto done = transfer->downloadState.modify([&](auto & state) {
             if (!state.data.empty()) {
-                chunk = std::exchange(state.data, {});
+                // Hand the drained buffer back so the producer can reuse its capacity.
+                chunk.clear();
+                std::swap(chunk, state.data);
                 buffered = chunk;
                 totalReceived += chunk.size();
                 parent->unpause(transfer);
