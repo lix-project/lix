@@ -57,7 +57,8 @@ try {
     if (settings.readOnlyMode)
         throw Error("cannot substitute path '%s' - no write access to the Nix store", worker.store.printStorePath(storePath));
 
-    subs = settings.useSubstitutes ? TRY_AWAIT(getDefaultSubstituters()) : std::list<ref<Store>>();
+    subs = TRY_AWAIT(worker.getSubstituters());
+    nextSub = subs->begin();
 
     BOOST_OUTCOME_CO_TRY(auto result, co_await tryNext());
     result.storePath = storePath;
@@ -71,7 +72,7 @@ kj::Promise<Result<Goal::WorkResult>> PathSubstitutionGoal::tryNext() noexcept
 try {
     trace("trying next substituter");
 
-    if (subs.size() == 0) {
+    if (nextSub == subs->end()) {
         /* None left.  Terminate this goal and let someone else deal
            with it. */
         if (substituterFailed) {
@@ -87,8 +88,7 @@ try {
             fmt("path '%s' is required, but there is no substituter that can build it", worker.store.printStorePath(storePath)));
     }
 
-    sub = subs.front();
-    subs.pop_front();
+    sub = *nextSub++;
 
     if (ca) {
         subPath = sub->makeFixedOutputPathFromCA(

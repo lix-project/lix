@@ -25,8 +25,11 @@ struct PathSubstitutionGoal : public Goal
 
     /**
      * The remaining substituters.
+     *
+     * The worker own that list and outlives the goal.
      */
-    std::list<ref<Store>> subs;
+    const std::list<ref<Store>> * subs = nullptr;
+    std::list<ref<Store>>::const_iterator nextSub;
 
     /**
      * The current substituter.

@@ -7,6 +7,7 @@
 #include "lix/libutil/namespaces.hh"
 #include "lix/libutil/notifying-counter.hh"
 #include "lix/libutil/result.hh"
+#include "lix/libutil/sync.hh"
 #include "lix/libutil/cgroup.hh"
 #include "lix/libutil/types.hh"
 #include "lix/libstore/lock.hh"
@@ -120,6 +121,13 @@ private:
 
     bool running = false;
     bool buildSupportEnsured = false;
+
+    Sync<std::optional<std::list<ref<Store>>>, AsyncMutex> substituters_;
+
+public:
+    kj::Promise<Result<const std::list<ref<Store>> *>> getSubstituters();
+
+private:
 
     template<typename G>
     struct CachedGoal

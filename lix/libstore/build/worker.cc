@@ -417,4 +417,18 @@ void Worker::markContentsGood(const StorePath & path)
     pathContentsGoodCache.insert_or_assign(path, true);
 }
 
+kj::Promise<Result<const std::list<ref<Store>> *>> Worker::getSubstituters()
+try {
+    auto state(co_await substituters_.lock());
+    if (!state->has_value()) {
+        if (settings.useSubstitutes) {
+            state->emplace(TRY_AWAIT(getDefaultSubstituters()));
+        } else {
+            state->emplace();
+        }
+    }
+    co_return &**state;
+} catch (...) {
+    co_return result::current_exception();
+}
 }
