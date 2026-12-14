@@ -135,36 +135,45 @@ struct CacheImpl : Cache
         ref<Store> store,
         const Attrs & inAttrs) override
     try {
-        auto state(co_await _state.lock());
-
+        std::optional<LookupResult> cached;
+        std::string infoJSON;
         auto inAttrsJSON = attrsToJSON(inAttrs).dump();
 
-        auto stmt(state->lookup.use()(inAttrsJSON));
-        if (!stmt.next()) {
-            printDebug("did not find cache entry for '%s'", inAttrsJSON);
-            co_return std::nullopt;
+        {
+            auto state(co_await _state.lock());
+            auto stmt(state->lookup.use()(inAttrsJSON));
+            if (!stmt.next()) {
+                printDebug("did not find cache entry for '%s'", inAttrsJSON);
+                co_return std::nullopt;
+            }
+
+            infoJSON = stmt.getStr(0);
+            auto storePath = store->parseStorePath(stmt.getStr(1));
+            auto locked = stmt.getInt(2) != 0;
+            auto timestamp = stmt.getInt(3);
+
+            cached = LookupResult{
+                .expired =
+                    !locked && (settings.tarballTtl.get() == 0 || timestamp + settings.tarballTtl < time(0)),
+                .infoAttrs = jsonToAttrs(json::parse(infoJSON, "a fetcher cache entry")),
+                .storePath = std::move(storePath)
+            };
         }
 
-        auto infoJSON = stmt.getStr(0);
-        auto storePath = store->parseStorePath(stmt.getStr(1));
-        auto locked = stmt.getInt(2) != 0;
-        auto timestamp = stmt.getInt(3);
-
-        if (!TRY_AWAIT(store->useValidPath(storePath))) {
+        if (!TRY_AWAIT(store->useValidPath(cached->storePath))) {
             // FIXME: we could try to substitute 'storePath'.
             printDebug("ignoring disappeared cache entry '%s'", inAttrsJSON);
             co_return std::nullopt;
         }
 
         printDebug(
-            "using cache entry '%s' -> '%s', '%s'", inAttrsJSON, infoJSON, store->printStorePath(storePath)
+            "using cache entry '%s' -> '%s', '%s'",
+            inAttrsJSON,
+            infoJSON,
+            store->printStorePath(cached->storePath)
         );
 
-        co_return LookupResult {
-            .expired = !locked && (settings.tarballTtl.get() == 0 || timestamp + settings.tarballTtl < time(0)),
-            .infoAttrs = jsonToAttrs(json::parse(infoJSON, "a fetcher cache entry")),
-            .storePath = std::move(storePath)
-        };
+        co_return cached;
     } catch (...) {
         co_return result::current_exception();
     }
