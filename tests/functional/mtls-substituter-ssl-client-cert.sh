@@ -18,8 +18,10 @@ openssl req -new -x509 -days 1 -key "$TEST_ROOT/ca.key" -out "$TEST_ROOT/ca.crt"
 # Generate server certificate with EC key
 openssl ecparam -genkey -name prime256v1 -out "$TEST_ROOT/server.key" 2>/dev/null
 openssl req -new -key "$TEST_ROOT/server.key" -out "$TEST_ROOT/server.csr" \
-  -subj "/C=US/ST=Test/L=Test/O=TestServer/CN=localhost" 2>/dev/null
-openssl x509 -req -days 1 -in "$TEST_ROOT/server.csr" -CA "$TEST_ROOT/ca.crt" -CAkey "$TEST_ROOT/ca.key" \
+  -subj "/C=US/ST=Test/L=Test/O=TestServer/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost" 2>/dev/null
+openssl x509 -req -days 1 -in "$TEST_ROOT/server.csr" -copy_extensions copy \
+  -CA "$TEST_ROOT/ca.crt" -CAkey "$TEST_ROOT/ca.key" \
   -sha256 -set_serial 01 -out "$TEST_ROOT/server.crt" 2>/dev/null
 
 # Generate client certificate with EC key
