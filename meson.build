@@ -665,6 +665,7 @@ add_project_arguments(
   '-Wimplicit-fallthrough',
   '-Werror=switch',
   '-Werror=switch-enum',
+  '-Werror=unused',
   '-Werror=unused-result',
   '-Wdeprecated-copy',
   '-Wignored-qualifiers',
