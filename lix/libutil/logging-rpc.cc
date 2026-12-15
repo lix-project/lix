@@ -243,38 +243,6 @@ struct RpcLogger : Logger
             req->pop_front();
         }
     }
-
-    void waitForSpace(NeverAsync) override
-    {
-        struct Fulfiller final : kj::PromiseFulfiller<void>
-        {
-            std::shared_ptr<std::atomic_flag> flag;
-
-            Fulfiller(std::shared_ptr<std::atomic_flag> flag) : flag(flag) {}
-
-            void fulfill(kj::_::Void && value = {}) override
-            {
-                flag->clear();
-                flag->notify_all();
-            }
-
-            void reject(kj::Exception && exception) override
-            {
-                fulfill();
-            }
-
-            bool isWaiting() override
-            {
-                return flag->test();
-            }
-        };
-
-        auto flag = std::make_shared<std::atomic_flag>(true);
-
-        flushReq.lockSync()->emplace_back(kj::heap<Fulfiller>(flag));
-        flushReq.notify();
-        flag->wait(true);
-    }
 };
 }
 }

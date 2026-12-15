@@ -183,8 +183,6 @@ public:
         return {result::success()};
     }
 
-    virtual void waitForSpace(NeverAsync = {}) {}
-
 protected:
     virtual BufferState startActivityImpl(
         ActivityId act,
@@ -262,10 +260,6 @@ public:
     kj::Promise<Result<void>> flush() override
     {
         return parent->flush();
-    }
-    void waitForSpace(NeverAsync = {}) override
-    {
-        parent->waitForSpace();
     }
     void writeToStdout(std::string_view s) override
     {
