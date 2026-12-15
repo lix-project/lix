@@ -280,7 +280,7 @@ retry:
 
     if (useBuildUsers()) {
         if (!buildUser)
-            buildUser = acquireUserLock(parsedDrv->useUidRange() ? 65536 : 1, useChroot);
+            buildUser = TRY_AWAIT(acquireUserLock(parsedDrv->useUidRange() ? 65536 : 1, useChroot));
 
         if (!buildUser) {
             if (!actLock)

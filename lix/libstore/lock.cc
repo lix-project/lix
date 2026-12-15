@@ -48,8 +48,8 @@ struct SimpleUserLock : UserLock
 
     std::vector<gid_t> getSupplementaryGIDs() override { return supplementaryGIDs; }
 
-    static std::unique_ptr<UserLock> acquire()
-    {
+    static kj::Promise<Result<std::unique_ptr<UserLock>>> acquire()
+    try {
         assert(settings.buildUsersGroup != "");
         createDirs(settings.nixStateDir + "/userpool");
 
@@ -113,11 +113,13 @@ struct SimpleUserLock : UserLock
                 }
                 #endif
 
-                return lock;
+                co_return lock;
             }
         }
 
-        return nullptr;
+        co_return result::success(nullptr);
+    } catch (...) {
+        co_return result::current_exception();
     }
 };
 
@@ -136,11 +138,11 @@ struct AutoUserLock : UserLock
 
     std::vector<gid_t> getSupplementaryGIDs() override { return {}; }
 
-    static std::unique_ptr<UserLock> acquire(uid_t nrIds, bool useUserNamespace)
-    {
-        #if !defined(__linux__)
+    static kj::Promise<Result<std::unique_ptr<UserLock>>> acquire(uid_t nrIds, bool useUserNamespace)
+    try {
+#if !defined(__linux__)
         useUserNamespace = false;
-        #endif
+#endif
 
         experimentalFeatureSettings.require(Xp::AutoAllocateUids);
         assert(settings.startId > 0);
@@ -183,15 +185,17 @@ struct AutoUserLock : UserLock
                     lock->firstGid = gr->gr_gid;
                 }
                 lock->nrIds = nrIds;
-                return lock;
+                co_return lock;
             }
         }
 
-        return nullptr;
+        co_return result::success(nullptr);
+    } catch (...) {
+        co_return result::current_exception();
     }
 };
 
-std::unique_ptr<UserLock> acquireUserLock(uid_t nrIds, bool useUserNamespace)
+kj::Promise<Result<std::unique_ptr<UserLock>>> acquireUserLock(uid_t nrIds, bool useUserNamespace)
 {
     if (settings.autoAllocateUids)
         return AutoUserLock::acquire(nrIds, useUserNamespace);
