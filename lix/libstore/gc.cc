@@ -221,9 +221,8 @@ try {
 
 static std::string censored = "{censored}";
 
-
-void LocalStore::findTempRoots(Roots & tempRoots, bool censor)
-{
+kj::Promise<Result<void>> LocalStore::findTempRoots(Roots & tempRoots, bool censor)
+try {
     /* Read the `temproots' directory for per-process temporary root
        files. */
     for (auto & i : readDirectory(tempRootsDir)) {
@@ -267,8 +266,11 @@ void LocalStore::findTempRoots(Roots & tempRoots, bool censor)
             pos = end + 1;
         }
     }
-}
 
+    co_return result::success();
+} catch (...) {
+    co_return result::current_exception();
+}
 
 kj::Promise<Result<void>>
 LocalStore::findRoots(const Path & path, unsigned char type, Roots & roots)
@@ -365,7 +367,7 @@ try {
     Roots roots;
     TRY_AWAIT(findRootsNoTemp(roots, censor));
 
-    findTempRoots(roots, censor);
+    TRY_AWAIT(findTempRoots(roots, censor));
 
     co_return roots;
 } catch (...) {
@@ -667,7 +669,7 @@ try {
     /* Read the temporary roots created before we acquired the global
        GC root. Any new roots will be sent to our socket. */
     Roots tempRoots;
-    findTempRoots(tempRoots, true);
+    TRY_AWAIT(findTempRoots(tempRoots, true));
     for (auto & root : tempRoots) {
         gcServer.addTempRoot(std::string(root.first.hashPart()));
         roots.insert(root.first);

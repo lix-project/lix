@@ -299,7 +299,7 @@ public:
 
 private:
 
-    void findTempRoots(Roots & roots, bool censor);
+    kj::Promise<Result<void>> findTempRoots(Roots & roots, bool censor);
 
     AutoCloseFD openGCLock();
 
