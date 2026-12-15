@@ -2,6 +2,7 @@
 #include "types-rpc.hh" // IWYU pragma: keep
 #include "sync.hh"
 #include "types.hh"
+#include <atomic>
 #include <cstdlib>
 #include <kj/exception.h>
 
@@ -66,6 +67,13 @@ struct RpcLogger : Logger
 
     rpc::log::LogStream::Client remote;
     SyncCell<Buffer> buffer;
+    // whether the buffer wants to be flushed. we hold this outside of the actual buffer
+    // struct to make read access in bufferState cheaper, but writes are still protected
+    // by the buffer lock. this may cause readers to see the flag set for a brief period
+    // while the flusher is moving data, but if the reader then initiates a new flush it
+    // will very likely only wait for the flush it got confused by. this small amount of
+    // skew is acceptable considering that mutexes are about 1000x as expensive as this.
+    std::atomic<bool> wantsSpace{false};
     Sync<std::list<kj::Own<kj::PromiseFulfiller<void>>>, AsyncMutex> flushReq;
     kj::Promise<void> flusher;
 
@@ -90,6 +98,11 @@ struct RpcLogger : Logger
 
     ~RpcLogger() noexcept = default;
 
+    BufferState bufferState() const override
+    {
+        return wantsSpace ? BufferState::NeedsFlush : BufferState::HasSpace;
+    }
+
     static size_t fieldSize(const Logger::Fields & fields)
     {
         size_t size = 0;
@@ -107,8 +120,11 @@ struct RpcLogger : Logger
             }
             buffer.sizeEstimate += sizeof(e) + extraSize;
             buffer.items.emplace_back(std::move(e));
-            return buffer.sizeEstimate >= static_cast<size_t>(1024 * 1024) ? BufferState::NeedsFlush
-                                                                           : BufferState::HasSpace;
+            const auto full = buffer.sizeEstimate >= static_cast<size_t>(1024 * 1024);
+            if (full) {
+                wantsSpace = true;
+            }
+            return full ? BufferState::NeedsFlush : BufferState::HasSpace;
         });
     }
 
@@ -214,7 +230,10 @@ struct RpcLogger : Logger
             }
 
             try {
-                auto buffer = this->buffer.modify([](auto & buffer) { return buffer.take(); });
+                auto buffer = this->buffer.modify([&](auto & buffer) {
+                    wantsSpace = false;
+                    return buffer.take();
+                });
                 for (auto & e : buffer) {
                     auto req = remote.pushRequest();
                     if (fillEventArg(req.initE(), e)) {
