@@ -97,6 +97,10 @@ std::optional<struct ::stat> LocalStore::optimisePath_(
     OptimiseStats & stats, const Path & path, OptimizeState & state, RepairFlag repair
 )
 {
+    // NOTE: logs from this function being sent to clients in a timely manner requires
+    // that we return to an async function quite often. this function must not recurse
+    // or call other functions that may produce lots of logs, or logs will be delayed.
+
     checkInterrupt();
 
     auto st = lstat(path);
@@ -282,6 +286,10 @@ try {
         const auto optimized = optimisePath_(stats, path, state, repair);
         if (act && optimized) {
             ACTIVITY_RESULT(*act, resFileLinked, optimized->st_size, optimized->st_blocks);
+        }
+        if (logger->bufferState() == Logger::BufferState::NeedsFlush) {
+            // flush if logs have piled up without result reporting for any reason
+            TRY_AWAIT(logger->flush());
         }
     }
     co_return result::success();
