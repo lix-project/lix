@@ -1035,7 +1035,7 @@ struct LegacyProtocolImpl final : LegacyProtocol::Server
                 TRY_AWAIT(gcStore->addTempRoot(path));
             } else {
                 // legacy compat. we should probably not be doing this, but it's fine for xp-1
-                printDebug("not creating temporary root, store doesn't support GC");
+                PRINT_DEBUG("not creating temporary root, store doesn't support GC");
             }
         });
     }

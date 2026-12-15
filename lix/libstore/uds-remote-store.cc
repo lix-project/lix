@@ -280,7 +280,7 @@ try {
     {
         auto supported = co_await bootstrap.supportedRequest().send();
         auto supportedProtos = supported.getProtocols();
-        printDebug("remote advertised %s", supported.toString().flatten().cStr());
+        PRINT_DEBUG("remote advertised %s", supported.toString().flatten().cStr());
         if (supportedProtos.size() != 1
             || rpc::to<std::string_view>(supportedProtos[0].getId())
                 != rpc::daemon::UNSTABLE_LEGACY_TUNNELED)

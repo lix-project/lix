@@ -61,7 +61,7 @@ try {
             Hash::dummy,
         };
 
-        printInfo("rewriting '%s' to '%s'", pathS, dstStore.printStorePath(info.path));
+        PRINT_INFO("rewriting '%s' to '%s'", pathS, dstStore.printStorePath(info.path));
 
         const auto rewritten = rewriteStrings(sink.s, {{oldHashPart, std::string(info.path.hashPart())}});
 

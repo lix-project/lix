@@ -330,9 +330,7 @@ try {
 
     TRY_AWAIT(optimiseStore(stats));
 
-    printInfo("%s freed by hard-linking %d files",
-        showBytes(stats.bytesFreed),
-        stats.filesLinked);
+    PRINT_INFO("%s freed by hard-linking %d files", showBytes(stats.bytesFreed), stats.filesLinked);
     co_return result::success();
 } catch (...) {
     co_return result::current_exception();

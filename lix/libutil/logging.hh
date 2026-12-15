@@ -512,6 +512,32 @@ extern LoggerSettings loggerSettings;
 #define printDebug(fs, args...) printMsg(::nix::lvlDebug, fs, ##args)
 #define printVomit(fs, args...) printMsg(::nix::lvlVomit, fs, ##args)
 
+/**
+ * Print a string message if the current log level is at least the specified
+ * level, like `printMsgUsing`. This variant requires a coroutine to compile
+ * correctly, and it uses this constraint to flush logger buffers when full.
+ */
+#define PRINT_MSG_USING(loggerParam, level, fs, args...)                                           \
+    do {                                                                                           \
+        auto _lix_logger_print_lvl = level;                                                        \
+        const char * _lix_format = []<size_t N>(const char (&_lix_fs)[N]) { return _lix_fs; }(fs); \
+        if (_lix_logger_print_lvl <= ::nix::detail::verbosity) {                                   \
+            if (loggerParam->log(_lix_logger_print_lvl, ::nix::HintFmt(_lix_format, ##args).str()) \
+                == ::nix::Logger::BufferState::NeedsFlush)                                         \
+            {                                                                                      \
+                LIX_TRY_AWAIT(loggerParam->flush());                                               \
+            }                                                                                      \
+        }                                                                                          \
+    } while (0)
+#define PRINT_MSG(level, fs, args...) PRINT_MSG_USING(::nix::logger, level, fs, ##args)
+
+#define PRINT_ERROR(fs, args...) PRINT_MSG(::nix::lvlError, fs, ##args)
+#define PRINT_INFO(fs, args...) PRINT_MSG(::nix::lvlInfo, fs, ##args)
+#define PRINT_TALKATIVE(fs, args...) PRINT_MSG(::nix::lvlTalkative, fs, ##args)
+#define PRINT_CHATTY(fs, args...) PRINT_MSG(::nix::lvlChatty, fs, ##args)
+#define PRINT_DEBUG(fs, args...) PRINT_MSG(::nix::lvlDebug, fs, ##args)
+#define PRINT_VOMIT(fs, args...) PRINT_MSG(::nix::lvlVomit, fs, ##args)
+
 #define printTaggedWarning(fs, args...) \
     printWarning(ANSI_WARNING "warning:" ANSI_NORMAL " " fs, ##args)
 

@@ -1766,7 +1766,7 @@ try {
             ));
             allowPath(dstPath);
             srcToStore.insert_or_assign(path, dstPath);
-            printChatty("copied source '%1%' -> '%2%'", path, store->printStorePath(dstPath));
+            PRINT_CHATTY("copied source '%1%' -> '%2%'", path, store->printStorePath(dstPath));
             std::move(dstPath);
         });
 
@@ -2262,7 +2262,7 @@ try {
     {
         experimentalFeatureSettings.require(Xp::Flakes);
         auto flakeRef = parseFlakeRef(value.substr(6), {}, true, false);
-        printDebug("fetching flake search path element '%s''", value);
+        PRINT_DEBUG("fetching flake search path element '%s''", value);
         auto storePath =
             TRY_AWAIT(TRY_AWAIT(flakeRef.resolve(store)).fetchTree(store)).first.storePath;
         res = {store->toRealPath(storePath)};
@@ -2281,9 +2281,9 @@ try {
     }
 
     if (res)
-        printDebug("resolved search path element '%s' to '%s'", value, *res);
+        PRINT_DEBUG("resolved search path element '%s' to '%s'", value, *res);
     else
-        printDebug("failed to resolve search path element '%s'", value);
+        PRINT_DEBUG("failed to resolve search path element '%s'", value);
 
     searchPathResolved[value] = res;
     co_return res;

@@ -117,7 +117,7 @@ try {
             auto diffRes = TRY_AWAIT(hook.getStdout()->drain());
             hook.waitAndCheck();
             if (diffRes != "")
-                printError("%1%", Uncolored(chomp(diffRes)));
+                PRINT_ERROR("%1%", Uncolored(chomp(diffRes)));
         } catch (Error & error) {
             ErrorInfo ei = error.info();
             // FIXME: wrap errors.
@@ -766,7 +766,7 @@ try {
     // helpful behaviour for users) in the future to write out the derivation
     // to disk if pre-build-hook is in use.
     if (settings.preBuildHook != "") {
-        printChatty("executing pre-build hook '%1%'", settings.preBuildHook);
+        PRINT_CHATTY("executing pre-build hook '%1%'", settings.preBuildHook);
         auto drvPathPretty = worker.store.printStorePath(drvPath);
         auto args = useChroot ? Strings({ drvPathPretty, chrootRootDir}) :
             Strings({ drvPathPretty });
@@ -813,10 +813,10 @@ try {
     }
 
     /* Run the builder. */
-    printChatty("executing builder '%1%'", drv->builder);
-    printChatty("using builder args '%1%'", concatStringsSep(" ", drv->args));
+    PRINT_CHATTY("executing builder '%1%'", drv->builder);
+    PRINT_CHATTY("using builder args '%1%'", concatStringsSep(" ", drv->args));
     for (auto & i : drv->env)
-        printVomit("setting builder env variable '%1%'='%2%'", i.first, i.second);
+        PRINT_VOMIT("setting builder env variable '%1%'='%2%'", i.first, i.second);
 
     /* Create the log file. */
     openLogFile();
@@ -1004,7 +1004,7 @@ try {
                     KJ_IF_MAYBE (msg, co_await capnp::tryReadMessage(*setupParent)) {
                         auto response = (*msg)->getRoot<build::SetupResponse>();
                         if (response.isLogLine()) {
-                            printDebug(
+                            PRINT_DEBUG(
                                 "sandbox setup: %1%",
                                 Uncolored(rpc::to<std::string_view>(response.getLogLine()))
                             );
@@ -1406,9 +1406,9 @@ try {
 
         StorePathSet references;
         if (discardReferences)
-            printDebug("discarding references of output '%s'", outputName);
+            PRINT_DEBUG("discarding references of output '%s'", outputName);
         else {
-            printDebug(
+            PRINT_DEBUG(
                 "scanning for references for output '%s' in temp location '%s'", outputName, actualPath
             );
 
@@ -1834,9 +1834,9 @@ try {
         /* For debugging, print out the referenced and unreferenced paths. */
         for (auto & i : inputPaths) {
             if (references.count(i))
-                printDebug("referenced input: '%1%'", worker.store.printStorePath(i));
+                PRINT_DEBUG("referenced input: '%1%'", worker.store.printStorePath(i));
             else
-                printDebug("unreferenced input: '%1%'", worker.store.printStorePath(i));
+                PRINT_DEBUG("unreferenced input: '%1%'", worker.store.printStorePath(i));
         }
 
         // FIXME: combine with scanForReferences()

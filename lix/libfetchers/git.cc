@@ -79,9 +79,9 @@ try {
     if (const auto parseResult = to_std(rust::lix::fetchers::git::LsRemoteRefLine::try_from(line_rs).ok())) {
         auto target = to_std_string(parseResult->target.as_str());
         if (rust::lix::fetchers::git::Kind::Object::check(parseResult->kind)) {
-            printDebug("resolved HEAD rev '%s' for repo '%s'", target, path);
+            PRINT_DEBUG("resolved HEAD rev '%s' for repo '%s'", target, path);
         } else {
-            printDebug("resolved HEAD ref '%s' for repo '%s'", target, path);
+            PRINT_DEBUG("resolved HEAD ref '%s' for repo '%s'", target, path);
         }
         co_return to_std_string(parseResult->target.as_str());
     }
@@ -128,7 +128,7 @@ try {
             *cachedRef != gitInitialBranch &&
             isCacheFileWithinTtl(headRefFile, std::chrono::file_clock::now()))
         {
-            printDebug("using cached HEAD ref '%s' for repo '%s'", *cachedRef, actualUrl);
+            PRINT_DEBUG("using cached HEAD ref '%s' for repo '%s'", *cachedRef, actualUrl);
             co_return cachedRef;
         }
     }
@@ -954,7 +954,7 @@ struct GitInputScheme : InputScheme
 
         // FIXME: check whether rev is an ancestor of ref.
 
-        printTalkative("using revision %s of repo '%s'", base16Encode(*input.getRev()), actualUrl);
+        PRINT_TALKATIVE("using revision %s of repo '%s'", base16Encode(*input.getRev()), actualUrl);
 
         /* Now that we know the ref, check again whether we have it in
            the store. */

@@ -164,12 +164,12 @@ PathLock::lockImpl(const Path & path, std::string_view waitMsg, bool wait, Never
 kj::Promise<Result<PathLock>> lockPathAsync(const Path & path, std::string_view waitMsg)
 try {
     Path lockPath = path + ".lock";
-    printDebug("locking path '%1%'", path);
+    PRINT_DEBUG("locking path '%1%'", path);
 
     while (1) {
         auto fd = openLockFile(lockPath, true);
         TRY_AWAIT(lockFileAsync(fd.get(), ltWrite));
-        printDebug("lock acquired on '%1%'", lockPath);
+        PRINT_DEBUG("lock acquired on '%1%'", lockPath);
         if (isPathLockValid(fd, lockPath))
             co_return PathLock{std::move(fd), lockPath};
     }
@@ -269,7 +269,7 @@ kj::Promise<Result<FdLock>>
 FdLock::lockAsync(AutoCloseFD & fd, LockType lockType, std::string_view waitMsg)
 try {
     if (!tryLockFile(fd.get(), lockType)) {
-        printInfo("%s", Uncolored(waitMsg));
+        PRINT_INFO("%s", Uncolored(waitMsg));
         TRY_AWAIT(lockFileAsyncInner(fd.get(), lockType));
     }
     co_return FdLock{fd};

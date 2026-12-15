@@ -784,7 +784,7 @@ try {
         if (msg == STDERR_ERROR) {
             co_return RemoteError{std::make_exception_ptr(TRY_AWAIT(readError(from)))};
         } else if (msg == STDERR_NEXT) {
-            printError("%1%", Uncolored(chomp(TRY_AWAIT(readString(from)))));
+            PRINT_ERROR("%1%", Uncolored(chomp(TRY_AWAIT(readString(from)))));
         } else if (msg == STDERR_START_ACTIVITY) {
             auto act = TRY_AWAIT(readNum<ActivityId>(from));
             auto lvl = (Verbosity) TRY_AWAIT(readNum<unsigned>(from));
@@ -805,7 +805,7 @@ try {
         } else if (msg == STDERR_STOP_ACTIVITY) {
             auto act = TRY_AWAIT(readNum<ActivityId>(from));
             if (remoteActivities.erase(act) == 0) {
-                printError("remote stopped activity %s that isn't currently known!", act);
+                PRINT_ERROR("remote stopped activity %s that isn't currently known!", act);
             }
         } else if (msg == STDERR_RESULT) {
             const auto actId = TRY_AWAIT(readNum<ActivityId>(from));
@@ -813,9 +813,7 @@ try {
             auto fields = TRY_AWAIT(readFields(from));
             const auto act = get(remoteActivities, actId);
             if (!act) {
-                printError(
-                    "remote reported result for activity %s that isn't currently known!", actId
-                );
+                PRINT_ERROR("remote reported result for activity %s that isn't currently known!", actId);
                 continue;
             }
 

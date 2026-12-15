@@ -579,7 +579,7 @@ try {
                 if (sub->config().storeDir == config().storeDir)
                     assert(subPath == path.first);
                 if (subPath != path.first)
-                    printDebug(
+                    PRINT_DEBUG(
                         "replaced path '%s' with '%s' for substituter '%s'",
                         printStorePath(path.first),
                         sub->printStorePath(subPath),
@@ -587,7 +587,7 @@ try {
                     );
             } else if (sub->config().storeDir != config().storeDir) continue;
 
-            printDebug(
+            PRINT_DEBUG(
                 "checking substituter '%s' for path '%s'", sub->getUri(), sub->printStorePath(subPath)
             );
             try {
@@ -1434,7 +1434,7 @@ try {
                     "'%s' does not exist, so Lix will use '%s' as a chroot store", stateDir, chrootStore
                 );
             } else
-                printDebug(
+                PRINT_DEBUG(
                     "'%s' does not exist, so Lix will use '%s' as a chroot store", stateDir, chrootStore
                 );
             StoreConfig::Params chrootStoreParams;

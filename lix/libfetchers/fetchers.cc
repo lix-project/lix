@@ -140,7 +140,7 @@ try {
 
             TRY_AWAIT(require<BuildStore>(*store).ensurePath(storePath));
 
-            printDebug(
+            PRINT_DEBUG(
                 "using substituted/cached input '%s' in '%s'", to_string(), store->printStorePath(storePath)
             );
 
@@ -162,7 +162,7 @@ try {
                 // non-shallow prints exactly the same stderr...
                 ParsedURL withoutParams = self.toURL();
                 withoutParams.query.clear();
-                printInfo("fetching %s input '%s'", self.getType(), withoutParams.to_string());
+                PRINT_INFO("fetching %s input '%s'", self.getType(), withoutParams.to_string());
                 try {
                     co_return TRY_AWAIT(self.scheme->fetch(store, self));
                 } catch (Error & e) {

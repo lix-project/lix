@@ -126,8 +126,12 @@ try {
             info2->path = storePath;
             info = info2;
         } else {
-            printError("asked '%s' for '%s' but got '%s'",
-                sub->getUri(), worker.store.printStorePath(storePath), sub->printStorePath(info->path));
+            PRINT_ERROR(
+                "asked '%s' for '%s' but got '%s'",
+                sub->getUri(),
+                worker.store.printStorePath(storePath),
+                sub->printStorePath(info->path)
+            );
             co_return co_await tryNext();
         }
     }
@@ -232,7 +236,7 @@ try {
 
     worker.markContentsGood(storePath);
 
-    printChatty("substitution of path '%s' succeeded", worker.store.printStorePath(storePath));
+    PRINT_CHATTY("substitution of path '%s' succeeded", worker.store.printStorePath(storePath));
 
     maintainRunningSubstitutions.reset();
 

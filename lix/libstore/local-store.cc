@@ -1070,7 +1070,7 @@ try {
    there are no referrers. */
 kj::Promise<Result<void>> LocalStore::invalidatePath(DBState & state, const StorePath & path)
 try {
-    printDebug("invalidating path '%s'", toRealPath(printStorePath(path)));
+    PRINT_DEBUG("invalidating path '%s'", toRealPath(printStorePath(path)));
 
     state.stmts->InvalidatePath.use()(printStorePath(path)).exec();
 
@@ -1468,7 +1468,7 @@ try {
 
 kj::Promise<Result<bool>> LocalStore::verifyStore(bool checkContents, RepairFlag repair)
 try {
-    printInfo("reading the Nix store...");
+    PRINT_INFO("reading the Nix store...");
 
     bool errors = false;
 
@@ -1499,7 +1499,7 @@ try {
         }
 
         /* Check whether all valid paths actually exist. */
-        printInfo("checking path existence...");
+        PRINT_INFO("checking path existence...");
 
         StorePathSet done;
 
@@ -1510,18 +1510,19 @@ try {
     /* Optionally, check the content hashes (slow). */
     if (checkContents) {
 
-        printInfo("checking link hashes...");
+        PRINT_INFO("checking link hashes...");
 
         for (auto & link : readDirectory(linksDir)) {
-            printTalkative("checking contents of '%s'", link.name);
+            PRINT_TALKATIVE("checking contents of '%s'", link.name);
             Path linkPath = linksDir + "/" + link.name;
             std::string hash = base32Encode(hashPath(HashType::SHA256, linkPath).first);
             if (hash != link.name) {
-                printError("link '%s' was modified! expected hash '%s', got '%s'",
-                    linkPath, link.name, hash);
+                PRINT_ERROR(
+                    "link '%s' was modified! expected hash '%s', got '%s'", linkPath, link.name, hash
+                );
                 if (repair) {
                     if (sys::unlink(linkPath) == 0) {
-                        printInfo("removed link '%s'", linkPath);
+                        PRINT_INFO("removed link '%s'", linkPath);
                     } else {
                         throw SysError("removing corrupt link '%s'", linkPath);
                     }
@@ -1531,7 +1532,7 @@ try {
             }
         }
 
-        printInfo("checking store hashes...");
+        PRINT_INFO("checking store hashes...");
 
         Hash nullHash(HashType::SHA256);
 
@@ -1543,7 +1544,7 @@ try {
                 );
 
                 /* Check the content hash (optionally - slow). */
-                printTalkative("checking contents of '%s'", toRealPath(printStorePath(i)));
+                PRINT_TALKATIVE("checking contents of '%s'", toRealPath(printStorePath(i)));
 
                 auto hashSink = HashSink(info->narHash.type);
 
@@ -1551,7 +1552,7 @@ try {
                 auto current = hashSink.finish();
 
                 if (info->narHash != nullHash && info->narHash != current.first) {
-                    printError(
+                    PRINT_ERROR(
                         "path '%s' was modified! expected hash '%s', got '%s'",
                         toRealPath(printStorePath(i)),
                         info->narHash.to_sri(),
@@ -1564,17 +1565,15 @@ try {
 
                     /* Fill in missing hashes. */
                     if (info->narHash == nullHash) {
-                        printInfo("fixing missing hash on '%s'", toRealPath(printStorePath(i)));
+                        PRINT_INFO("fixing missing hash on '%s'", toRealPath(printStorePath(i)));
                         info->narHash = current.first;
                         update = true;
                     }
 
                     /* Fill in missing narSize fields (from old stores). */
                     if (info->narSize == 0) {
-                        printInfo(
-                            "updating size field on '%s' to %s",
-                            toRealPath(printStorePath(i)),
-                            current.second
+                        PRINT_INFO(
+                            "updating size field on '%s' to %s", toRealPath(printStorePath(i)), current.second
                         );
                         info->narSize = current.second;
                         update = true;
@@ -1635,11 +1634,11 @@ try {
         auto physicalPathS = toRealPath(pathS);
 
         if (canInvalidate) {
-            printInfo("path '%s' disappeared, removing from database...", physicalPathS);
+            PRINT_INFO("path '%s' disappeared, removing from database...", physicalPathS);
             auto state(co_await _dbState.lock());
             TRY_AWAIT(invalidatePath(*state, path));
         } else {
-            printError("path '%s' disappeared, but it still has valid referrers!", physicalPathS);
+            PRINT_ERROR("path '%s' disappeared, but it still has valid referrers!", physicalPathS);
             if (repair)
                 try {
                     TRY_AWAIT(repairPath(path));

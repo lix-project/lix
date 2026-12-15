@@ -216,7 +216,7 @@ ref<Aws::Client::ClientConfiguration> S3Helper::makeConfig(
 kj::Promise<Result<S3Helper::FileTransferResult>>
 S3Helper::getObject(const std::string & bucketName, const std::string & key)
 try {
-    printDebug("fetching 's3://%s/%s'...", bucketName, key);
+    PRINT_DEBUG("fetching 's3://%s/%s'...", bucketName, key);
 
     auto request =
         Aws::S3::Model::GetObjectRequest()
@@ -611,8 +611,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
             std::chrono::duration_cast<std::chrono::milliseconds>(now2 - now1)
                 .count();
 
-        printInfo("uploaded 's3://%s/%s' (%d bytes) in %d ms",
-            bucketName, path, size, duration);
+        PRINT_INFO("uploaded 's3://%s/%s' (%d bytes) in %d ms", bucketName, path, size, duration);
 
         stats.putTimeMs += duration;
         stats.putBytes += std::max(size, (decltype(size)) 0);
@@ -666,8 +665,13 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
         stats.getTimeMs += res.durationMs;
 
         if (res.data) {
-            printTalkative("downloaded 's3://%s/%s' (%d bytes) in %d ms",
-                bucketName, path, res.data->size(), res.durationMs);
+            PRINT_TALKATIVE(
+                "downloaded 's3://%s/%s' (%d bytes) in %d ms",
+                bucketName,
+                path,
+                res.data->size(),
+                res.durationMs
+            );
 
             co_return make_box_ptr<AsyncGeneratorInputStream>(
                 [](std::string data) -> Generator<Bytes> {
@@ -686,7 +690,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
         std::string marker;
 
         do {
-            printDebug("listing bucket 's3://%s' from key '%s'...", bucketName, marker);
+            PRINT_DEBUG("listing bucket 's3://%s' from key '%s'...", bucketName, marker);
 
             auto pfp = kj::newPromiseAndCrossThreadFulfiller<Aws::S3::Model::ListObjectsOutcome>();
             s3Helper.client->ListObjectsAsync(
@@ -707,7 +711,7 @@ struct S3BinaryCacheStoreImpl : public S3BinaryCacheStore
 
             auto & contents = res.GetContents();
 
-            printDebug("got %d keys, next marker '%s'", contents.size(), res.GetNextMarker());
+            PRINT_DEBUG("got %d keys, next marker '%s'", contents.size(), res.GetNextMarker());
 
             for (auto object : contents) {
                 auto & key = object.GetKey();

@@ -318,7 +318,7 @@ try {
                 retrySubstitution = RetrySubstitution::YesNeed;
             break;
         case RetrySubstitution::YesNeed:
-            printDebug(
+            PRINT_DEBUG(
                 "substitution of %1%^%2% failed while goal-loop was restarted to add more outputs to this "
                 "goal",
                 drvPath.to_string(),
@@ -326,7 +326,7 @@ try {
             );
             break;
         case RetrySubstitution::AlreadyRetried:
-            printDebug(
+            PRINT_DEBUG(
                 "substitution of %1%^%2% failed again, but we already retried once. Not retrying again.",
                 drvPath.to_string(),
                 wantedOutputs.to_string()
@@ -465,9 +465,11 @@ try {
     kj::Vector<std::pair<GoalPtr, kj::Promise<Result<WorkResult>>>> dependencies;
     for (auto & i : outputClosure) {
         if (TRY_AWAIT(worker.pathContentsGood(i))) continue;
-        printError(
+        PRINT_ERROR(
             "found corrupted or missing path '%s' in the output closure of '%s'",
-            worker.store.printStorePath(i), worker.store.printStorePath(drvPath));
+            worker.store.printStorePath(i),
+            worker.store.printStorePath(drvPath)
+        );
         auto drvPath2 = outputsToDrv.find(i);
         if (drvPath2 == outputsToDrv.end())
             dependencies.add(worker.goalFactory().makePathSubstitutionGoal(i, Repair));
@@ -605,7 +607,7 @@ try {
     /* Second, the input sources. */
     inputPaths.merge(TRY_AWAIT(worker.store.computeReferenceClosure(drv->inputSrcs)));
 
-    printDebug("added input paths %s", worker.store.showPaths(inputPaths));
+    PRINT_DEBUG("added input paths %s", worker.store.showPaths(inputPaths));
 
     /* What type of derivation are we building? */
     derivationType = drv->type();
@@ -674,7 +676,7 @@ retry:
     auto [allValid, validOutputs] = TRY_AWAIT(checkPathValidity());
 
     if (buildMode != bmCheck && allValid) {
-        printDebug(
+        PRINT_DEBUG(
             "skipping build of derivation '%s', someone beat us to it", worker.store.printStorePath(drvPath)
         );
         co_return done(BuildResult::AlreadyValid, std::move(validOutputs));
@@ -685,7 +687,7 @@ retry:
     for (auto & [_, status] : initialOutputs) {
         if (!status.known || status.known->isValid()) continue;
         auto storePath = status.known->path;
-        printDebug("removing invalid path '%s'", worker.store.printStorePath(status.known->path));
+        PRINT_DEBUG("removing invalid path '%s'", worker.store.printStorePath(status.known->path));
         deletePath(worker.store.Store::toRealPath(storePath));
     }
 
@@ -950,7 +952,7 @@ try {
         }
     }();
 
-    printDebug("builder process for '%s' finished", worker.store.printStorePath(drvPath));
+    PRINT_DEBUG("builder process for '%s' finished", worker.store.printStorePath(drvPath));
 
     buildResult.timesBuilt++;
     buildResult.stopTime = time(0);
@@ -964,7 +966,7 @@ try {
     cleanupPostChildKill();
 
     if (buildResult.cpuUser && buildResult.cpuSystem) {
-        printDebug(
+        PRINT_DEBUG(
             "builder for '%s' terminated with status %d, user CPU %.3fs, system CPU %.3fs",
             worker.store.printStorePath(drvPath),
             rawStatus,
@@ -1114,7 +1116,7 @@ try {
     auto required_features_rs = rust::to_hash_set(requiredFeatures);
 
     for (auto m : machines.iter_mut()) {
-        printDebug("considering building on remote machine '%s'", to_std_string(m.name.as_str()));
+        PRINT_DEBUG("considering building on remote machine '%s'", to_std_string(m.name.as_str()));
         if (m.is_eligible(needed_system_rust, required_features_rs)) {
             rightType = true;
             AutoCloseFD free;
@@ -1198,7 +1200,7 @@ try {
     }
 
     auto machines = getMachines(worker.store.config().builders());
-    printDebug("got %d remote builders", machines.len());
+    PRINT_DEBUG("got %d remote builders", machines.len());
     if (machines.len() == 0) {
         worker.hook.available = false;
         co_return HookResult::Decline{};
@@ -1318,7 +1320,7 @@ try {
                 auto result =
                     TRY_AWAIT(AIO().timeoutAfter(15 * kj::MINUTES, lockFileAsync(uploadLock.get(), ltWrite)));
                 if (!result) {
-                    printError("somebody is hogging the upload lock for '%s', continuing...", storeUri);
+                    PRINT_ERROR("somebody is hogging the upload lock for '%s', continuing...", storeUri);
                 }
             }
 

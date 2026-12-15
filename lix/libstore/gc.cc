@@ -119,7 +119,7 @@ try {
                 throw SysError("moving lock file '%1%'", tmp);
             }
         } else {
-            printDebug("acquired write lock on '%s'", fnTempRoots);
+            PRINT_DEBUG("acquired write lock on '%s'", fnTempRoots);
             *fdTempRoots = std::move(fd);
             break;
         }
@@ -133,7 +133,7 @@ try {
 kj::Promise<Result<void>> LocalStore::addTempRoot(const StorePath & path)
 try {
     if (config().readOnly) {
-        printDebug(
+        PRINT_DEBUG(
             "Read-only store doesn't support creating lock files for temp roots, but nothing can be deleted "
             "anyways."
         );
@@ -164,7 +164,7 @@ try {
 
         if (!*fdRootsSocket) {
             auto socketPath = config().stateDir.get() + gcSocketPath;
-            printDebug("connecting to '%s'", socketPath);
+            PRINT_DEBUG("connecting to '%s'", socketPath);
             *fdRootsSocket = createUnixDomainSocket();
             try {
                 nix::connect(fdRootsSocket->get(), socketPath);
@@ -187,12 +187,12 @@ try {
         }
 
         try {
-            printDebug("sending GC root '%s'", printStorePath(path));
+            PRINT_DEBUG("sending GC root '%s'", printStorePath(path));
             writeFull(fdRootsSocket->get(), printStorePath(path) + "\n", false);
             char c;
             readFull(fdRootsSocket->get(), &c, 1);
             assert(c == '1');
-            printDebug("got ack for GC root '%s'", printStorePath(path));
+            PRINT_DEBUG("got ack for GC root '%s'", printStorePath(path));
         } catch (SysError & e) {
             /* The garbage collector may have exited, so we need to
                restart. */
@@ -235,7 +235,7 @@ try {
 
         pid_t pid = std::stoi(i.name);
 
-        printDebug("reading temporary root file '%1%'", path);
+        PRINT_DEBUG("reading temporary root file '%1%'", path);
         AutoCloseFD fd(sys::open(path, O_CLOEXEC | O_RDWR, 0666));
         if (!fd) {
             /* It's okay if the file has disappeared. */
@@ -247,7 +247,7 @@ try {
            only succeed if the owning process has died.  In that case
            we don't care about its temporary roots. */
         if (tryLockFile(fd.get(), ltWrite)) {
-            printInfo("removing stale temporary roots file '%1%'", path);
+            PRINT_INFO("removing stale temporary roots file '%1%'", path);
             (void) sys::unlink(path);
             writeFull(fd.get(), "d");
             continue;
@@ -261,7 +261,7 @@ try {
 
         while ((end = contents.find((char) 0, pos)) != std::string::npos) {
             Path root(contents, pos, end - pos);
-            printDebug("got temporary root '%s'", root);
+            PRINT_DEBUG("got temporary root '%s'", root);
             tempRoots[parseStorePath(root)].emplace(censor ? censored : fmt("{temp:%d}", pid));
             pos = end + 1;
         }
@@ -282,7 +282,7 @@ try {
             if (TRY_AWAIT(isValidPath(storePath)))
                 roots[std::move(storePath)].emplace(path);
             else
-                printInfo("skipping invalid root from '%1%' to '%2%'", path, target);
+                PRINT_INFO("skipping invalid root from '%1%' to '%2%'", path, target);
         } catch (BadStorePath &) {
         } catch (...) {
             co_return result::current_exception();
@@ -310,7 +310,7 @@ try {
                 target = absPath(target, dirOf(path));
                 if (!pathExists(target)) {
                     if (isInDir(path, config().stateDir + "/" + gcRootsDir + "/auto")) {
-                        printInfo("removing stale link from '%1%' to '%2%'", path, target);
+                        PRINT_INFO("removing stale link from '%1%' to '%2%'", path, target);
                         (void) sys::unlink(path);
                     }
                 } else {
@@ -409,7 +409,7 @@ try {
         try {
             auto path = toStorePath(target).first;
             if (!TRY_AWAIT(isValidPath(path))) continue;
-            printDebug("got additional root '%1%'", printStorePath(path));
+            PRINT_DEBUG("got additional root '%1%'", printStorePath(path));
             if (censor)
                 roots[path].insert(censored);
             else
@@ -659,7 +659,7 @@ try {
 
     /* Find the roots.  Since we've grabbed the GC lock, the set of
        permanent roots cannot increase now. */
-    printInfo("finding garbage collector roots...");
+    PRINT_INFO("finding garbage collector roots...");
     Roots rootMap;
     if (!options.ignoreLiveness)
         TRY_AWAIT(findRootsNoTemp(rootMap, true));
@@ -770,13 +770,13 @@ try {
 
                 /* If this is a root, bail out. */
                 if (roots.count(*path)) {
-                    printDebug("cannot delete '%s' because it's a root", printStorePath(*path));
+                    PRINT_DEBUG("cannot delete '%s' because it's a root", printStorePath(*path));
                     TRY_AWAIT(markAlive());
                     co_return result::success();
                 }
 
                 if (!gcServer.markPendingIfPresent(std::string(path->hashPart()))) {
-                    printDebug("cannot delete '%s' because it's a temporary root", printStorePath(*path));
+                    PRINT_DEBUG("cannot delete '%s' because it's a temporary root", printStorePath(*path));
                     TRY_AWAIT(markAlive());
                     co_return result::success();
                 }
@@ -848,18 +848,18 @@ try {
             }
         }
         if (!kept.empty()) {
-            printTalkative("Paths not deleted because they are still referenced by GC roots:");
+            PRINT_TALKATIVE("Paths not deleted because they are still referenced by GC roots:");
             for (auto &path: kept) {
-                printTalkative("%1%", Uncolored(path));
+                PRINT_TALKATIVE("%1%", Uncolored(path));
             }
         }
 
     } else if (options.maxFreed > 0) {
 
         if (shouldDelete)
-            printInfo("deleting garbage...");
+            PRINT_INFO("deleting garbage...");
         else
-            printInfo("determining live/dead paths...");
+            PRINT_INFO("determining live/dead paths...");
 
         try {
             AutoCloseDir dir(sys::opendir(config().realStoreDir));
@@ -904,7 +904,7 @@ try {
        might see a link count of 1 just before optimisePath() increases
        the link count. */
     if (options.action == GCOptions::gcDeleteDead || deleteSpecific) {
-        printInfo("deleting unused links...");
+        PRINT_INFO("deleting unused links...");
 
         AutoCloseDir dir(sys::opendir(linksDir));
         if (!dir) throw SysError("opening directory '%1%'", linksDir);
@@ -926,7 +926,7 @@ try {
                 continue;
             }
 
-            printTalkative("deleting unused link '%1%'", path);
+            PRINT_TALKATIVE("deleting unused link '%1%'", path);
 
             if (sys::unlink(path) == -1) {
                 throw SysError("deleting '%1%'", path);
@@ -942,8 +942,10 @@ try {
         }
         int64_t overhead = st.st_blocks * 512ULL;
 
-        printInfo("note: currently hard linking saves %.2f MiB",
-            ((unsharedSize - actualSize - overhead) / (1024.0 * 1024.0)));
+        PRINT_INFO(
+            "note: currently hard linking saves %.2f MiB",
+            ((unsharedSize - actualSize - overhead) / (1024.0 * 1024.0))
+        );
     }
     if (options.action == GCOptions::gcDeleteSpecific && !kept.empty()) {
         std::ostringstream pathSummary;
@@ -993,7 +995,7 @@ try {
         state->gcWaiters.push_back(std::move(pfp.fulfiller));
 
         if (state->gcRunning) {
-            printDebug("waiting for auto-GC to finish");
+            PRINT_DEBUG("waiting for auto-GC to finish");
             goto sync;
         }
 

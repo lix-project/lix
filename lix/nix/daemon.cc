@@ -378,7 +378,7 @@ try {
             closeOnExec(remote.get());
 
             PeerInfo peer = getPeerInfo(remote.get());
-            printInfo("accepted connection from %1%", peer.pid ? fmt("pid %1%", *peer.pid) : "unknown peer");
+            PRINT_INFO("accepted connection from %1%", peer.pid ? fmt("pid %1%", *peer.pid) : "unknown peer");
 
             auto [settingsParent, settingsChild] = SocketPair::stream();
             auto settingsFd = settingsChild.get();

@@ -174,7 +174,7 @@ try {
                                                  : "");
 
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now2 - now1).count();
-    printTalkative(
+    PRINT_TALKATIVE(
         "copying path '%1%' (%2% bytes, compressed %3$.1f%% in %4% ms) to binary cache",
         printStorePath(narInfo->path),
         info.narSize,
@@ -248,7 +248,7 @@ try {
                         co_return result::success();
                     }
 
-                    printTalkative("creating debuginfo link from '%s' to '%s'", info.key, info.target);
+                    PRINT_TALKATIVE("creating debuginfo link from '%s' to '%s'", info.key, info.target);
 
                     TRY_AWAIT(upsertFile(info.key, json.dump(), "application/json"));
                     co_return result::success();
@@ -673,7 +673,7 @@ BinaryCacheStore::getBuildLogExact(const StorePath & path)
 try {
     auto logPath = "log/" + std::string(baseNameOf(printStorePath(path)));
 
-    printDebug("fetching build log from binary cache '%s/%s'", getUri(), logPath);
+    PRINT_DEBUG("fetching build log from binary cache '%s/%s'", getUri(), logPath);
 
     co_return TRY_AWAIT(getFileContents(logPath));
 } catch (...) {
