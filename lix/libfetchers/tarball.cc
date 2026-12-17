@@ -1,3 +1,4 @@
+#include "libutil/fmt.hh"
 #include "lix/libfetchers/fetchers.hh"
 #include "lix/libfetchers/cache.hh"
 #include "lix/libstore/content-address.hh"
@@ -12,6 +13,8 @@
 #include "lix/libstore/temporary-dir.hh"
 #include "lix/libutil/types.hh"
 #include "lix/libutil/split.hh"
+
+#include <ranges>
 
 namespace nix::fetchers {
 
@@ -194,8 +197,43 @@ try {
         AutoDelete autoDelete(tmpDir, true);
         unpackTarfile(url, store->toRealPath(res.storePath), tmpDir);
         auto members = readDirectory(tmpDir);
-        if (members.size() != 1)
-            throw nix::Error("tarball '%s' contains an unexpected number of top-level files", url);
+        if (members.size() != 1) {
+            auto const overview = members | std::views::take(10)
+                | std::views::transform([](const DirEntry & entry) {
+                                      std::string what;
+                                      switch (entry.type) {
+                                      case DT_REG:
+                                          what = "file";
+                                          break;
+                                      case DT_LNK:
+                                          what = "symlink";
+                                          break;
+                                      case DT_DIR:
+                                          what = "directory";
+                                          break;
+                                      default:
+                                          what = "unknown";
+                                          break;
+                                      }
+                                      return HintFmt("* %s %s", Uncolored(what), entry.name).str();
+                                  })
+                | std::ranges::to<std::vector<std::string>>();
+            std::string details = overview.empty() ? "" : HintFmt(
+                                                 "\n\nShowing first %d entries:\n%s",
+
+                                                 overview.size(),
+                                                 Uncolored(concatStringsSep("\n", overview))
+                                             )
+                                                 .str();
+            throw nix::Error(
+                "tarball '%s' contains an unexpected number of top-level files (expected %d, got "
+                "%d).%s",
+                url,
+                1,
+                members.size(),
+                Uncolored(details)
+            );
+        }
         auto topDir = tmpDir + "/" + members.begin()->name;
         lastModified = lstat(topDir).st_mtime;
         unpackedStorePath = TRY_AWAIT(

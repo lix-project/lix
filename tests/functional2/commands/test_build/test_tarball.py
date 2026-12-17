@@ -22,24 +22,20 @@ def _set_mtime_of_folder(path: Path, mtime: int = 1000000000):
         os.utime(file, (mtime, mtime))
 
 
-@pytest.fixture(params=[("", "cat"), (".xz", "xz"), (".gz", "gzip")])
-def tarball(request: FixtureRequest, nix: Nix, files: Path) -> Path:
-    ext, compressor = request.param
-    # setup
-    _set_mtime_of_folder(files / "tarball")
+def mk_tarball(
+    nix: Nix, tarball_path: Path, compressor: str, args: list[str], input_files: list[str]
+):
     env = nix.env
     env["GNUTAR_REPRODUCIBLE"] = ""
     tar_exe = shutil.which("tar")
     env.path.add_program("tar")
-    tarball_name = f"tarball.tar{ext}"
-    tarball_path = files / tarball_name
 
     # Create tarball
     tarball_content = (
         Command(
             [
                 "tar",
-                f"--mtime={files / 'tarball' / 'default.nix'}",
+                *args,
                 "--owner=0",
                 "--group=0",
                 "--numeric-owner",
@@ -48,7 +44,7 @@ def tarball(request: FixtureRequest, nix: Nix, files: Path) -> Path:
                 "-c",
                 "-f",
                 "-",
-                "tarball",
+                *input_files,
             ],
             env,
             exe=tar_exe,
@@ -58,6 +54,17 @@ def tarball(request: FixtureRequest, nix: Nix, files: Path) -> Path:
         .stdout
     )
     tarball_path.write_bytes(tarball_content)
+
+
+@pytest.fixture(params=[("", "cat"), (".xz", "xz"), (".gz", "gzip")])
+def tarball(request: FixtureRequest, nix: Nix, files: Path) -> Path:
+    ext, compressor = request.param
+    tarball_name = f"tarball.tar{ext}"
+    tarball_path = files / tarball_name
+    _set_mtime_of_folder(files / "tarball")
+    mk_tarball(
+        nix, tarball_path, compressor, [f"--mtime={files / 'tarball' / 'default.nix'}"], ["tarball"]
+    )
 
     res = nix.nix_env(["-f", f"file://{tarball_path}", "-qa", "--out-path"]).run().ok()
     assert "dependencies" in res.stdout_plain
@@ -220,3 +227,33 @@ def test_nix_env_bad_tarball(nix: Nix, files: Path):
     res = nix.nix_env(["-f", f"file://{files / 'bad.tar.xz'}", "-qa", "--out-path"]).run().expect(1)
     assert "error: failed to extract archive (Path contains '..')" in res.stderr_plain
     assert not (nix.env.dirs.tmpdir / "bad").exists()
+
+
+@with_files({"empty.tar.xz": CopyFile("assets/test_tarball/empty.tar.xz")})
+def test_empty_tarball(nix: Nix, files: Path):
+    res = (
+        nix.nix_env(["-f", f"file://{files / 'empty.tar.xz'}", "-qa", "--out-path"]).run().expect(1)
+    )
+    assert (
+        "contains an unexpected number of top-level files (expected 1, got 0)." in res.stderr_plain
+    )
+
+
+@with_files(TAR_FILES | {"default.nix": get_global_asset("dependencies/dependencies.nix")})
+def test_too_may_toplevel_files(nix: Nix, files: Path):
+    ext = ".xz"
+    tarball_name = f"tarball.tar{ext}"
+    tarball_path = files / tarball_name
+    mk_tarball(nix, tarball_path, "xz", [], ["tarball", "default.nix"])
+
+    res = (
+        nix.nix_build(["-o", "result", "-E", f'import (fetchTarball "file://{tarball_path}")'])
+        .run()
+        .expect(1)
+    )
+    assert (
+        "contains an unexpected number of top-level files (expected 1, got 2)." in res.stderr_plain
+    )
+    assert "Showing first 2 entries:" in res.stderr_plain
+    assert "* file default.nix" in res.stderr_plain
+    assert "* directory tarball" in res.stderr_plain
