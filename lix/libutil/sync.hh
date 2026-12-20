@@ -259,15 +259,13 @@ public:
         {
             auto * s = static_cast<Sync *>(this->s);
 
-            {
-                auto unlock = std::move(*this);
-            }
-
             auto pfp = kj::newPromiseAndCrossThreadFulfiller<void>();
             {
                 std::lock_guard clk(s->conditionMutex);
                 s->conditionWaiters.push_back(std::move(pfp.fulfiller));
+                auto unlock = std::move(*this);
             }
+
             co_await pfp.promise;
 
             *this = co_await s->lock();
@@ -283,15 +281,13 @@ public:
         {
             auto * s = static_cast<Sync *>(this->s);
 
-            {
-                auto unlock = std::move(*this);
-            }
-
             auto pfp = kj::newPromiseAndCrossThreadFulfiller<void>();
             {
                 std::lock_guard clk(s->conditionMutex);
                 s->conditionWaiters.push_back(std::move(pfp.fulfiller));
+                auto unlock = std::move(*this);
             }
+
             bool result = true;
             try {
                 co_await AIO().provider.getTimer().timeoutAfter(timeout, std::move(pfp.promise));
