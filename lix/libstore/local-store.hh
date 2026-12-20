@@ -303,6 +303,10 @@ private:
 
     AutoCloseFD openGCLock();
 
+    kj::Promise<Result<void>> collectGarbageImpl(
+        const GCOptions & options, GCResults & results, const std::atomic<bool> & cancelSignal
+    );
+
 public:
 
     kj::Promise<Result<Roots>> findRoots(bool censor) override;

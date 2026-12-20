@@ -15,6 +15,9 @@
 #include "lix/libutil/strings.hh"
 #include "lix/libutil/thread-name.hh"
 
+#include <atomic>
+#include <chrono>
+#include <future>
 #include <kj/async.h>
 #include <kj/time.h>
 #include <queue>
@@ -617,9 +620,16 @@ GCOperation::~GCOperation()
     if (serverThread.joinable()) serverThread.join();
 }
 
-
-kj::Promise<Result<void>> LocalStore::collectGarbage(const GCOptions & options, GCResults & results)
+kj::Promise<Result<void>> LocalStore::collectGarbageImpl(
+    const GCOptions & options, GCResults & results, const std::atomic<bool> & cancelSignal
+)
 try {
+    auto stopIfCancelled = [&] {
+        if (cancelSignal.load(std::memory_order::acquire)) {
+            throw Interrupted("GC operation interrupted");
+        }
+    };
+
     bool deleteSpecific = options.action == GCOptions::gcDeleteSpecific || options.action == GCOptions::gcTryDeleteSpecific;
     bool shouldDelete = options.action == GCOptions::gcDeleteDead || deleteSpecific;
     bool gcKeepOutputs = settings.gcKeepOutputs;
@@ -734,7 +744,7 @@ try {
             enqueue(start);
 
             while (auto path = pop(todo)) {
-                checkInterrupt();
+                stopIfCancelled();
 
                 /* Bail out if we've previously discovered that this path
                    is alive. */
@@ -869,7 +879,7 @@ try {
             Paths entries;
             struct dirent * dirent;
             while (errno = 0, dirent = readdir(dir.get())) {
-                checkInterrupt();
+                stopIfCancelled();
                 std::string name = dirent->d_name;
                 if (name == "." || name == ".." || name == linksName) continue;
 
@@ -910,7 +920,7 @@ try {
 
         struct dirent * dirent;
         while (errno = 0, dirent = readdir(dir.get())) {
-            checkInterrupt();
+            stopIfCancelled();
             std::string name = dirent->d_name;
             if (name == "." || name == "..") continue;
             Path path = linksDir + "/" + name;
@@ -968,6 +978,26 @@ try {
     co_return result::current_exception();
 }
 
+kj::Promise<Result<void>> LocalStore::collectGarbage(const GCOptions & options, GCResults & results)
+try {
+    std::atomic<bool> cancelSignal{false};
+    auto finished = kj::newPromiseAndCrossThreadFulfiller<Result<void>>();
+    auto thr = std::async(std::launch::async, [&] {
+        KJ_DEFER(finished.fulfiller->fulfill(result::success()));
+        AsyncIoRoot aio;
+        aio.blockOn(collectGarbageImpl(options, results, cancelSignal));
+    });
+    {
+        KJ_DEFER({
+            cancelSignal = true;
+            thr.get();
+        });
+        TRY_AWAIT(makeInterruptible(std::move(finished.promise)));
+    }
+    co_return result::success();
+} catch (...) {
+    co_return result::current_exception();
+}
 
 kj::Promise<Result<void>> LocalStore::autoGC(bool sync)
 try {
