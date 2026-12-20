@@ -17,8 +17,10 @@
 
 #include <atomic>
 #include <chrono>
+#include <exception>
 #include <future>
 #include <kj/async.h>
+#include <kj/exception.h>
 #include <kj/time.h>
 #include <queue>
 #include <regex>
@@ -448,9 +450,6 @@ class GCStoreDelegate {
 class GCOperation {
     const GCStoreDelegate store;
 
-    std::thread serverThread;
-    Pipe shutdownPipe;
-
     AutoCloseFD fdServer;
 
     struct Shared
@@ -464,37 +463,47 @@ class GCOperation {
         std::optional<std::string> pending;
     };
 
-    void runServerThread(NeverAsync = {});
+    Sync<Shared, AsyncMutex> _shared;
 
-    std::condition_variable wakeup;
-    Sync<Shared> _shared;
+    struct Handler : kj::TaskSet::ErrorHandler
+    {
+        void taskFailed(kj::Exception && exception) override
+        {
+            try {
+                kj::throwFatalException(std::move(exception));
+            } catch (...) {
+                std::terminate();
+            }
+        }
+    } handler;
+    kj::TaskSet tasks{handler};
 
-    public:
+public:
     GCOperation(LocalStore const & store, Path stateDir) : store(store)
     {
         /* Start the server for receiving new roots. */
         auto socketPath = stateDir + gcSocketPath;
         createDirs(dirOf(socketPath));
         fdServer = createUnixDomainSocket(socketPath, 0666);
-
-        makeNonBlocking(fdServer.get());
-
-        serverThread = std::thread([this](NeverAsync = {}) {
-            setCurrentThreadName("gc server");
-            runServerThread();
-        });
+        tasks.add(serverLoop());
     }
 
-    void addTempRoot(std::string rootHashPart)
-    {
-        _shared.lock(always_progresses)->tempRoots.insert(rootHashPart);
+    kj::Promise<Result<void>> addTempRoot(std::string rootHashPart)
+    try {
+        (co_await _shared.lock())->tempRoots.insert(rootHashPart);
+        co_return result::success();
+    } catch (...) {
+        co_return result::current_exception();
     }
 
-    void releasePending()
-    {
-        auto shared(_shared.lock(always_progresses));
+    kj::Promise<Result<void>> releasePending()
+    try {
+        auto shared(co_await _shared.lock());
         shared->pending.reset();
-        wakeup.notify_all();
+        _shared.notify();
+        co_return result::success();
+    } catch (...) {
+        co_return result::current_exception();
     }
 
     /**
@@ -502,130 +511,77 @@ class GCOperation {
      *
      * Returns whether it was marked for deletion.
      */
-    bool markPendingIfPresent(std::string const & hashPart)
-    {
-        auto shared(_shared.lock(always_progresses));
+    kj::Promise<Result<bool>> markPendingIfPresent(std::string const & hashPart)
+    try {
+        auto shared(co_await _shared.lock());
         if (shared->tempRoots.count(hashPart)) {
-            return false;
+            co_return false;
         }
         shared->pending = hashPart;
-        return true;
+        co_return true;
+    } catch (...) {
+        co_return result::current_exception();
     }
 
-    ~GCOperation();
-
-    void clientLoop(const AutoCloseFD & fdClient);
+    kj::Promise<void> serverLoop();
+    kj::Promise<void> clientLoop(kj::Own<kj::AsyncIoStream> fdClient);
 };
 
-void GCOperation::runServerThread(NeverAsync)
-{
-    Sync<std::map<int, std::thread>> connections;
-
-    Finally cleanup([&]() {
-        printDebug("GC roots server shutting down");
-        fdServer.close();
-        while (true) {
-            auto item = remove_begin(*connections.lock(always_progresses));
-            if (!item) {
-                break;
-            }
-            auto & [fd, thread] = *item;
-            shutdown(fd, SHUT_RDWR);
-            thread.join();
-        }
-    });
-
-    while (true) {
-        std::vector<struct pollfd> fds;
-        fds.push_back({.fd = shutdownPipe.readSide.get(), .events = POLLIN});
-        fds.push_back({.fd = fdServer.get(), .events = POLLIN});
-        auto count = poll(fds.data(), fds.size(), -1);
-        assert(count != -1);
-
-        if (fds[0].revents)
-            /* Parent is asking us to quit. */
-            break;
-
-        if (fds[1].revents) {
-            /* Accept a new connection. */
-            assert(fds[1].revents & POLLIN);
-            AutoCloseFD fdClient{accept(fdServer.get(), nullptr, nullptr)};
-            if (!fdClient) continue;
-
-            printDebug("GC roots server accepted new client");
-
-            /* Process the connection in a separate thread. */
-            auto fdClient_ = fdClient.get();
-            std::thread clientThread([&, fdClient = std::move(fdClient)](NeverAsync = {}) {
-                setCurrentThreadName("gc server connection");
-                Finally cleanup([&]() {
-                    auto conn(connections.lock(always_progresses));
-                    auto i = conn->find(fdClient.get());
-                    if (i != conn->end()) {
-                        i->second.detach();
-                        conn->erase(i);
-                    }
-                });
-
-                clientLoop(fdClient);
-            });
-
-            connections.lock()->insert({fdClient_, std::move(clientThread)});
-        }
-    }
-}
-
-void GCOperation::clientLoop(const AutoCloseFD & fdClient)
-{
-    /* On macOS, accepted sockets inherit the
-       non-blocking flag from the server socket, so
-       explicitly make it blocking. */
-    try {
-        makeBlocking(fdClient.get());
-    } catch (...) {
-        abort();
-    }
-
+kj::Promise<void> GCOperation::serverLoop()
+try {
+    auto listener = AIO().lowLevelProvider.wrapListenSocketFd(fdServer.get());
     while (true) {
         try {
-            auto path = readLine(fdClient.get());
-            auto storePath = store.maybeParseStorePath(path);
-            if (storePath) {
-                printDebug("got new GC root '%s'", path);
-                auto hashPart = std::string(storePath->hashPart());
-                auto shared(_shared.lock(always_progresses));
-                shared->tempRoots.insert(hashPart);
-                /* If this path is currently being
-                   deleted, then we have to wait until
-                   deletion is finished to ensure that
-                   the client doesn't start
-                   re-creating it before we're
-                   done. FIXME: ideally we would use a
-                   FD for this so we don't block the
-                   poll loop. */
-                while (shared->pending == hashPart) {
-                    printDebug("synchronising with deletion of path '%s'", path);
-                    shared.wait(wakeup, always_progresses);
-                }
-            } else {
-                printError("received garbage instead of a root from client");
-            }
-            writeFull(fdClient.get(), "1", false);
-        } catch (Error & e) {
-            printDebug("reading GC root from client: %s", e.msg());
-            break;
+            auto fdClient = co_await listener->accept();
+
+            PRINT_DEBUG("GC roots server accepted new client");
+
+            tasks.add(clientLoop(std::move(fdClient)));
+        } catch (kj::Exception & e) { // NOLINT(lix-foreign-exceptions)
+            printDebug("GC roots server accept failed: %s", e.getDescription().cStr());
         }
     }
+} catch (...) {
+    std::terminate();
 }
 
-GCOperation::~GCOperation()
-{
-    writeFull(shutdownPipe.writeSide.get(), "x", false);
-    {
-        auto shared(_shared.lock(always_progresses));
-        wakeup.notify_all();
+kj::Promise<void> GCOperation::clientLoop(kj::Own<kj::AsyncIoStream> fdClient)
+try {
+    while (true) {
+        std::string path;
+        while (true) {
+            char c;
+            co_await fdClient->read(&c, 1);
+            if (c == '\n') {
+                break;
+            } else {
+                path += c;
+            }
+        }
+        auto storePath = store.maybeParseStorePath(path);
+        if (storePath) {
+            PRINT_DEBUG("got new GC root '%s'", path);
+            auto hashPart = std::string(storePath->hashPart());
+            auto shared(co_await _shared.lock());
+            shared->tempRoots.insert(hashPart);
+            /* If this path is currently being deleted, then we have to wait until
+               deletion is finished to ensure that the client doesn't start
+               re-creating it before we're done. */
+            while (shared->pending == hashPart) {
+                PRINT_DEBUG("synchronising with deletion of path '%s'", path);
+                co_await shared.wait();
+            }
+        } else {
+            PRINT_ERROR("received garbage instead of a root from client");
+        }
+        co_await fdClient->write("1", 1);
     }
-    if (serverThread.joinable()) serverThread.join();
+} catch (Error & e) {
+    printDebug("reading GC root from client: %s", e.msg());
+} catch (kj::Exception & e) { // NOLINT(lix-foreign-exceptions)
+    printDebug("communicating with GC root client: %s", e.getDescription().cStr());
+} catch (...) {
+    std::terminate();
 }
 
 kj::Promise<Result<void>> LocalStore::collectGarbageImpl(
@@ -665,10 +621,24 @@ try {
         FdLock::lockAsync(fdGCLock, ltWrite, "waiting for the big garbage collector lock...")
     );
 
+    auto readTrigger = [](const Path & path) {
+        auto pfp = kj::newPromiseAndCrossThreadFulfiller<void>();
+        std::thread(
+            [path](auto fulfiller) {
+                if (fulfiller->rejectIfThrows([&] { readFile(path); })) {
+                    fulfiller->fulfill();
+                }
+            },
+            pfp.fulfiller.get()
+        )
+            .detach();
+        return pfp.promise.attach(std::move(pfp.fulfiller));
+    };
+
     /* Synchronisation point to test ENOENT handling in
        addTempRoot(), see tests/gc-non-blocking.sh. */
     if (auto p = getEnv("_NIX_TEST_GC_SYNC_1"))
-        readFile(*p);
+        co_await readTrigger(*p);
 
     GCOperation gcServer {*this, config().stateDir.get()};
 
@@ -686,13 +656,13 @@ try {
     Roots tempRoots;
     TRY_AWAIT(findTempRoots(tempRoots, true));
     for (auto & root : tempRoots) {
-        gcServer.addTempRoot(std::string(root.first.hashPart()));
+        TRY_AWAIT(gcServer.addTempRoot(std::string(root.first.hashPart())));
         roots.insert(root.first);
     }
 
     /* Synchronisation point for testing, see tests/functional/gc-non-blocking.sh. */
     if (auto p = getEnv("_NIX_TEST_GC_SYNC_2"))
-        readFile(*p);
+        co_await readTrigger(*p);
 
     /* Helper function that deletes a path from the store and throws
        GCLimitReached if we've deleted enough garbage. */
@@ -733,16 +703,10 @@ try {
        output edges. If none of those paths are roots, then all
        visited paths are garbage and are deleted. */
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-capturing-lambda-coroutines)
-    auto deleteReferrersClosure = [&](const StorePath & start) -> kj::Promise<Result<void>> {
+    auto deleteReferrersClosureInner = [&](const StorePath & start) -> kj::Promise<Result<void>> {
         try {
             StorePathSet visited;
             std::queue<StorePath> todo;
-
-            /* Wake up any GC client waiting for deletion of the paths in
-               'visited' to finish. */
-            Finally releasePending([&]() {
-                gcServer.releasePending();
-            });
 
             auto enqueue = [&](const StorePath & path) {
                 if (visited.insert(path).second)
@@ -763,7 +727,9 @@ try {
 
                 /* If we've previously deleted this path, we don't have to
                    handle it again. */
-                if (dead.count(*path)) continue;
+                if (dead.count(*path)) {
+                    continue;
+                }
 
                 // NOLINTNEXTLINE(cppcoreguidelines-avoid-capturing-lambda-coroutines)
                 auto markAlive = [&]() -> kj::Promise<Result<void>>
@@ -790,7 +756,7 @@ try {
                     co_return result::success();
                 }
 
-                if (!gcServer.markPendingIfPresent(std::string(path->hashPart()))) {
+                if (!TRY_AWAIT(gcServer.markPendingIfPresent(std::string(path->hashPart())))) {
                     PRINT_DEBUG("cannot delete '%s' because it's a temporary root", printStorePath(*path));
                     TRY_AWAIT(markAlive());
                     co_return result::success();
@@ -830,7 +796,9 @@ try {
             }
 
             for (auto & path : TRY_AWAIT(topoSortPaths(visited))) {
-                if (!dead.insert(path).second) continue;
+                if (!dead.insert(path).second) {
+                    continue;
+                }
                 if (shouldDelete) {
                     try {
                         TRY_AWAIT(invalidatePathChecked(path));
@@ -844,6 +812,18 @@ try {
                     }
                 }
             }
+            co_return result::success();
+        } catch (...) {
+            co_return result::current_exception();
+        }
+    };
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-capturing-lambda-coroutines)
+    auto deleteReferrersClosure = [&](const StorePath & start) -> kj::Promise<Result<void>> {
+        try {
+            TRY_AWAIT(deleteReferrersClosureInner(start));
+            /* Wake up any GC client waiting for deletion of the paths in
+               'visited' to finish. */
+            TRY_AWAIT(gcServer.releasePending());
             co_return result::success();
         } catch (...) {
             co_return result::current_exception();
