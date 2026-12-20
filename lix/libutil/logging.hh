@@ -506,6 +506,17 @@ extern LoggerSettings loggerSettings;
 #define printDebug(fs, args...) printMsg(::nix::lvlDebug, fs, ##args)
 #define printVomit(fs, args...) printMsg(::nix::lvlVomit, fs, ##args)
 
+#define LOG_ERROR_INFO(level, errorInfo...)                                                           \
+    do {                                                                                              \
+        if ((level) <= ::nix::detail::verbosity) {                                                    \
+            if (::nix::logger->logEI((level), errorInfo) == ::nix::Logger::BufferState::NeedsFlush) { \
+                LIX_TRY_AWAIT(::nix::logger->flush());                                                \
+            }                                                                                         \
+        }                                                                                             \
+    } while (0)
+#define LOG_ERROR(errorInfo...) LOG_ERROR_INFO(::nix::lvlError, errorInfo)
+#define LOG_WARNING(errorInfo...) LOG_ERROR_INFO(::nix::lvlWarn, errorInfo)
+
 /**
  * Print a string message if the current log level is at least the specified
  * level, like `printMsgUsing`. This variant requires a coroutine to compile

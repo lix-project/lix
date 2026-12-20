@@ -1593,7 +1593,7 @@ try {
                 /* It's possible that the path got GC'ed, so ignore
                    errors on invalid paths. */
                 if (TRY_AWAIT(isValidPath(i)))
-                    logError(caught->info());
+                    LOG_ERROR(caught->info());
                 else
                     printTaggedWarning("%1%", Uncolored(caught->msg()));
                 errors = true;

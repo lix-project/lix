@@ -2273,9 +2273,7 @@ try {
         if (pathExists(path))
             res = { path };
         else {
-            logWarning({
-                .msg = HintFmt("Nix search path entry '%1%' does not exist, ignoring", value)
-            });
+            LOG_WARNING({.msg = HintFmt("Nix search path entry '%1%' does not exist, ignoring", value)});
             res = std::nullopt;
         }
     }

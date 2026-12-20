@@ -1396,19 +1396,20 @@ try {
         }
     };
 
-    auto result =
-        TRY_AWAIT(wrapChildHandler(doRemote().then([&](auto result) -> kj::Promise<Result<WorkResult>> {
-            try {
-                std::shared_ptr<Error> remoteError;
-                if (result.has_error()) {
-                    remoteError = std::make_shared<Error>(detail::wrap_exception_as_lix(result.error()));
-                    logErrorInfo(remoteError->info().level, remoteError->info());
-                }
-                return buildDone(remoteError ? 1 : 0, remoteError);
-            } catch (...) {
-                return {result::current_exception()};
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-capturing-lambda-coroutines)
+    auto onRemoteDone = [&](auto result) -> kj::Promise<Result<WorkResult>> {
+        try {
+            std::shared_ptr<Error> remoteError;
+            if (result.has_error()) {
+                remoteError = std::make_shared<Error>(detail::wrap_exception_as_lix(result.error()));
+                LOG_ERROR_INFO(remoteError->info().level, remoteError->info());
             }
-        })));
+            co_return TRY_AWAIT(buildDone(remoteError ? 1 : 0, remoteError));
+        } catch (...) {
+            co_return result::current_exception();
+        }
+    };
+    auto result = TRY_AWAIT(wrapChildHandler(doRemote().then(kj::coCapture(onRemoteDone))));
 
     co_return HookResult::Accept{std::move(result)};
 } catch (...) {

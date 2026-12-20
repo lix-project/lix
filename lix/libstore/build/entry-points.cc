@@ -106,7 +106,7 @@ try {
     for (auto & [i, result] : results.goals) {
         if (result.ex) {
             if (ex)
-                logError(result.ex->info());
+                LOG_ERROR(result.ex->info());
             else
                 ex = result.ex;
         }
@@ -120,7 +120,9 @@ try {
         ex->withExitStatus(failingExitStatus(results));
         throw std::move(*ex);
     } else if (!failed.empty()) {
-        if (ex) logError(ex->info());
+        if (ex) {
+            LOG_ERROR(ex->info());
+        }
         throw Error(
             failingExitStatus(results), "build of %s failed", concatStringsSep(", ", quoteStrings(failed))
         );
