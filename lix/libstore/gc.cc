@@ -513,6 +513,8 @@ class GCOperation {
     }
 
     ~GCOperation();
+
+    void clientLoop(const AutoCloseFD & fdClient);
 };
 
 void GCOperation::runServerThread(NeverAsync)
@@ -565,47 +567,53 @@ void GCOperation::runServerThread(NeverAsync)
                     }
                 });
 
-                /* On macOS, accepted sockets inherit the
-                   non-blocking flag from the server socket, so
-                   explicitly make it blocking. */
-                try {
-                    makeBlocking(fdClient.get());
-                } catch (...) {
-                    abort();
-                }
-
-                while (true) {
-                    try {
-                        auto path = readLine(fdClient.get());
-                        auto storePath = store.maybeParseStorePath(path);
-                        if (storePath) {
-                            printDebug("got new GC root '%s'", path);
-                            auto hashPart = std::string(storePath->hashPart());
-                            auto shared(_shared.lock());
-                            shared->tempRoots.insert(hashPart);
-                            /* If this path is currently being
-                               deleted, then we have to wait until
-                               deletion is finished to ensure that
-                               the client doesn't start
-                               re-creating it before we're
-                               done. FIXME: ideally we would use a
-                               FD for this so we don't block the
-                               poll loop. */
-                            while (shared->pending == hashPart) {
-                                printDebug("synchronising with deletion of path '%s'", path);
-                                shared.wait(wakeup);
-                            }
-                        } else
-                            printError("received garbage instead of a root from client");
-                        writeFull(fdClient.get(), "1", false);
-                    } catch (Error & e) {
-                        printDebug("reading GC root from client: %s", e.msg());
-                        break;
-                    }
-                }
+                clientLoop(fdClient);
             });
 
             connections.lock()->insert({fdClient_, std::move(clientThread)});
+        }
+    }
+}
+
+void GCOperation::clientLoop(const AutoCloseFD & fdClient)
+{
+    /* On macOS, accepted sockets inherit the
+       non-blocking flag from the server socket, so
+       explicitly make it blocking. */
+    try {
+        makeBlocking(fdClient.get());
+    } catch (...) {
+        abort();
+    }
+
+    while (true) {
+        try {
+            auto path = readLine(fdClient.get());
+            auto storePath = store.maybeParseStorePath(path);
+            if (storePath) {
+                printDebug("got new GC root '%s'", path);
+                auto hashPart = std::string(storePath->hashPart());
+                auto shared(_shared.lock(always_progresses));
+                shared->tempRoots.insert(hashPart);
+                /* If this path is currently being
+                   deleted, then we have to wait until
+                   deletion is finished to ensure that
+                   the client doesn't start
+                   re-creating it before we're
+                   done. FIXME: ideally we would use a
+                   FD for this so we don't block the
+                   poll loop. */
+                while (shared->pending == hashPart) {
+                    printDebug("synchronising with deletion of path '%s'", path);
+                    shared.wait(wakeup, always_progresses);
+                }
+            } else {
+                printError("received garbage instead of a root from client");
+            }
+            writeFull(fdClient.get(), "1", false);
+        } catch (Error & e) {
+            printDebug("reading GC root from client: %s", e.msg());
+            break;
         }
     }
 }
