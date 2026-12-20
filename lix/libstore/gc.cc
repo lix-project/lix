@@ -236,7 +236,7 @@ try {
         pid_t pid = std::stoi(i.name);
 
         PRINT_DEBUG("reading temporary root file '%1%'", path);
-        AutoCloseFD fd(sys::open(path, O_CLOEXEC | O_RDWR, 0666));
+        AutoCloseFD fd(sys::open(path, O_CLOEXEC | O_RDONLY, 0666));
         if (!fd) {
             /* It's okay if the file has disappeared. */
             if (errno == ENOENT) continue;
@@ -249,7 +249,6 @@ try {
         if (tryLockFile(fd.get(), ltWrite)) {
             PRINT_INFO("removing stale temporary roots file '%1%'", path);
             (void) sys::unlink(path);
-            writeFull(fd.get(), "d");
             continue;
         }
 
