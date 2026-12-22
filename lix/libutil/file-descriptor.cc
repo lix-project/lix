@@ -253,13 +253,6 @@ void Pipe::create()
     writeSide = AutoCloseFD{fds[1]};
 }
 
-
-void Pipe::close()
-{
-    readSide.close();
-    writeSide.close();
-}
-
 void closeOnExec(int fd, bool doClose)
 {
     int prev;

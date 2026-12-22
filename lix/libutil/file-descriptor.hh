@@ -81,7 +81,6 @@ class Pipe
 public:
     AutoCloseFD readSide, writeSide;
     void create();
-    void close();
 };
 
 struct SocketPair
