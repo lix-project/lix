@@ -998,8 +998,6 @@ void NixRepl::initBuiltinCommands()
             auto subs = repl.state.aio.blockOn(getDefaultSubstituters());
             subs.push_front(repl.evaluator.store);
 
-            bool foundLog = false;
-
             for (auto & sub : subs) {
                 auto * logSubP = dynamic_cast<LogStore *>(&*sub);
                 if (!logSubP) {
@@ -1012,16 +1010,11 @@ void NixRepl::initBuiltinCommands()
                 if (log) {
                     printInfo("got build log for '%s' from '%s'", drvPathRaw, logSub.getUri());
                     showInPager(*log);
-                    foundLog = true;
-                    break;
+                    return ProcessLineResult::PromptAgain;
                 }
             }
 
-            if (!foundLog) {
-                throw Error("build log of '%s' is not available", drvPathRaw);
-            }
-
-            return ProcessLineResult::PromptAgain;
+            throw Error("build log of '%s' is not available", drvPathRaw);
         },
         {.help = "Show logs for a derivation",
          .positionalArgsSpecifiers = {{.placeholderText = "expr | .drv path"}}}
