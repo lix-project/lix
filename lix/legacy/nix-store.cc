@@ -377,78 +377,85 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
 
     if (!query) query = qOutputs;
 
-    withPager([&](Pager & pager) {
-        switch (*query) {
-        case qOutputs: {
-            for (auto & i : opArgs) {
-                auto outputs = aio.blockOn(
-                    maybeUseOutputs(*store, store->followLinksToStorePath(i), true, forceRealise)
-                );
+    switch (*query) {
+    case qOutputs: {
+        for (auto & i : opArgs) {
+            auto outputs =
+                aio.blockOn(maybeUseOutputs(*store, store->followLinksToStorePath(i), true, forceRealise));
+            withPager([&](Pager & pager) {
                 for (auto & outputPath : outputs) {
                     pager << fmt("%1%\n", store->printStorePath(outputPath));
                 }
-            }
-            break;
+            });
         }
+        break;
+    }
 
-        case qRequisites:
-        case qReferences:
-        case qReferrers:
-        case qReferrersClosure: {
-            StorePathSet paths;
-            for (auto & i : opArgs) {
-                auto ps = aio.blockOn(
-                    maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
-                );
-                for (auto & j : ps) {
-                    if (query == qRequisites) {
-                        paths.merge(aio.blockOn(store->computeReferenceClosure({j}, includeOutputs)));
-                    } else if (query == qReferences) {
-                        for (auto & p : aio.blockOn(store->queryPathInfo(j))->references) {
-                            paths.insert(p);
-                        }
-                    } else if (query == qReferrers) {
-                        StorePathSet tmp = aio.blockOn(store->queryReferrers(j));
-                        for (auto & i : tmp) {
-                            paths.insert(i);
-                        }
-                    } else if (query == qReferrersClosure) {
-                        paths.merge(aio.blockOn(store->computeReferrersClosure({j})));
+    case qRequisites:
+    case qReferences:
+    case qReferrers:
+    case qReferrersClosure: {
+        StorePathSet paths;
+        for (auto & i : opArgs) {
+            auto ps = aio.blockOn(
+                maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
+            );
+            for (auto & j : ps) {
+                if (query == qRequisites) {
+                    paths.merge(aio.blockOn(store->computeReferenceClosure({j}, includeOutputs)));
+                } else if (query == qReferences) {
+                    for (auto & p : aio.blockOn(store->queryPathInfo(j))->references) {
+                        paths.insert(p);
                     }
+                } else if (query == qReferrers) {
+                    StorePathSet tmp = aio.blockOn(store->queryReferrers(j));
+                    for (auto & i : tmp) {
+                        paths.insert(i);
+                    }
+                } else if (query == qReferrersClosure) {
+                    paths.merge(aio.blockOn(store->computeReferrersClosure({j})));
                 }
             }
-            auto sorted = aio.blockOn(store->topoSortPaths(paths));
+        }
+        auto sorted = aio.blockOn(store->topoSortPaths(paths));
+        withPager([&](Pager & pager) {
             for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
                 pager << fmt("%s\n", store->printStorePath(*i));
             }
-            break;
-        }
+        });
+        break;
+    }
 
-        case qDeriver:
+    case qDeriver:
+        withPager([&](Pager & pager) {
             for (auto & i : opArgs) {
                 auto info = aio.blockOn(store->queryPathInfo(store->followLinksToStorePath(i)));
                 pager << fmt(
                     "%s\n", info->deriver ? store->printStorePath(*info->deriver) : "unknown-deriver"
                 );
             }
-            break;
+        });
+        break;
 
-        case qValidDerivers: {
-            StorePathSet result;
-            for (auto & i : opArgs) {
-                auto derivers = aio.blockOn(store->queryValidDerivers(store->followLinksToStorePath(i)));
-                for (const auto & i : derivers) {
-                    result.insert(i);
-                }
+    case qValidDerivers: {
+        StorePathSet result;
+        for (auto & i : opArgs) {
+            auto derivers = aio.blockOn(store->queryValidDerivers(store->followLinksToStorePath(i)));
+            for (const auto & i : derivers) {
+                result.insert(i);
             }
-            auto sorted = aio.blockOn(store->topoSortPaths(result));
+        }
+        auto sorted = aio.blockOn(store->topoSortPaths(result));
+        withPager([&](Pager & pager) {
             for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
                 pager << fmt("%s\n", store->printStorePath(*i));
             }
-            break;
-        }
+        });
+        break;
+    }
 
-        case qBinding:
+    case qBinding:
+        withPager([&](Pager & pager) {
             for (auto & i : opArgs) {
                 auto path = aio.blockOn(useDeriver(store, store->followLinksToStorePath(i)));
                 Derivation drv = aio.blockOn(require<BuildStore>(*store).derivationFromPath(path));
@@ -462,10 +469,12 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
                 }
                 pager << fmt("%s\n", j->second);
             }
-            break;
+        });
+        break;
 
-        case qHash:
-        case qSize:
+    case qHash:
+    case qSize:
+        withPager([&](Pager & pager) {
             for (auto & i : opArgs) {
                 for (auto & j : aio.blockOn(
                          maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
@@ -480,70 +489,76 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
                     }
                 }
             }
-            break;
+        });
+        break;
 
-        case qTree: {
-            StorePathSet done;
+    case qTree: {
+        StorePathSet done;
+        withPager([&](Pager & pager) {
             for (auto & i : opArgs) {
                 std::stringstream tmp;
                 printTree(tmp, store, aio, store->followLinksToStorePath(i), "", "", done);
                 pager << tmp.str();
             }
-            break;
-        }
+        });
+        break;
+    }
 
-        case qGraph: {
-            StorePathSet roots;
-            for (auto & i : opArgs) {
-                for (auto & j : aio.blockOn(
-                         maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
-                     ))
-                {
-                    roots.insert(j);
-                }
+    case qGraph: {
+        StorePathSet roots;
+        for (auto & i : opArgs) {
+            for (auto & j : aio.blockOn(
+                     maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
+                 ))
+            {
+                roots.insert(j);
             }
-            pager << aio.blockOn(formatDotGraph(*store, std::move(roots)));
-            break;
         }
+        withPager([&](Pager & pager) { pager << aio.blockOn(formatDotGraph(*store, std::move(roots))); });
+        break;
+    }
 
-        case qGraphML: {
-            StorePathSet roots;
-            for (auto & i : opArgs) {
-                for (auto & j : aio.blockOn(
-                         maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
-                     ))
-                {
-                    roots.insert(j);
-                }
+    case qGraphML: {
+        StorePathSet roots;
+        for (auto & i : opArgs) {
+            for (auto & j : aio.blockOn(
+                     maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
+                 ))
+            {
+                roots.insert(j);
             }
-            pager << aio.blockOn(formatGraphML(*store, std::move(roots)));
-            break;
         }
+        withPager([&](Pager & pager) { pager << aio.blockOn(formatGraphML(*store, std::move(roots))); });
+        break;
+    }
 
-        case qResolve: {
+    case qResolve: {
+        withPager([&](Pager & pager) {
             for (auto & i : opArgs) {
                 pager << fmt("%s\n", store->printStorePath(store->followLinksToStorePath(i)));
             }
-            break;
+        });
+        break;
+    }
+
+    case qRoots: {
+        StorePathSet args;
+        for (auto & i : opArgs) {
+            for (auto & p : aio.blockOn(
+                     maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
+                 ))
+            {
+                args.insert(p);
+            }
         }
 
-        case qRoots: {
-            StorePathSet args;
-            for (auto & i : opArgs) {
-                for (auto & p : aio.blockOn(
-                         maybeUseOutputs(*store, store->followLinksToStorePath(i), useOutput, forceRealise)
-                     ))
-                {
-                    args.insert(p);
-                }
-            }
+        StorePathSet referrers = aio.blockOn(
+            store->computeReferrersClosure(args, settings.gcKeepOutputs, settings.gcKeepDerivations)
+        );
 
-            StorePathSet referrers = aio.blockOn(
-                store->computeReferrersClosure(args, settings.gcKeepOutputs, settings.gcKeepDerivations)
-            );
-
-            auto & gcStore = require<GcStore>(*store);
-            Roots roots = aio.blockOn(gcStore.findRoots(false));
+        auto & gcStore = require<GcStore>(*store);
+        Roots roots = aio.blockOn(gcStore.findRoots(false));
+        withPager([&](Pager & pager) {
             for (auto & [target, links] : roots) {
                 if (referrers.find(target) != referrers.end()) {
                     for (auto & link : links) {
@@ -551,13 +566,13 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
                     }
                 }
             }
-            break;
-        }
+        });
+        break;
+    }
 
-        default:
-            abort();
-        }
-    });
+    default:
+        abort();
+    }
 }
 
 static void
