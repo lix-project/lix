@@ -382,11 +382,11 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
         for (auto & i : opArgs) {
             auto outputs =
                 aio.blockOn(maybeUseOutputs(*store, store->followLinksToStorePath(i), true, forceRealise));
-            withPager([&](Pager & pager) {
-                for (auto & outputPath : outputs) {
-                    pager << fmt("%1%\n", store->printStorePath(outputPath));
-                }
-            });
+            std::stringstream buf;
+            for (auto & outputPath : outputs) {
+                buf << fmt("%1%\n", store->printStorePath(outputPath));
+            }
+            showInPager(buf.view());
         }
         break;
     }
@@ -418,24 +418,23 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
             }
         }
         auto sorted = aio.blockOn(store->topoSortPaths(paths));
-        withPager([&](Pager & pager) {
-            for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
-                pager << fmt("%s\n", store->printStorePath(*i));
-            }
-        });
+        std::stringstream buf;
+        for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
+            buf << fmt("%s\n", store->printStorePath(*i));
+        }
+        showInPager(buf.view());
         break;
     }
 
-    case qDeriver:
-        withPager([&](Pager & pager) {
-            for (auto & i : opArgs) {
-                auto info = aio.blockOn(store->queryPathInfo(store->followLinksToStorePath(i)));
-                pager << fmt(
-                    "%s\n", info->deriver ? store->printStorePath(*info->deriver) : "unknown-deriver"
-                );
-            }
-        });
+    case qDeriver: {
+        std::stringstream buf;
+        for (auto & i : opArgs) {
+            auto info = aio.blockOn(store->queryPathInfo(store->followLinksToStorePath(i)));
+            buf << fmt("%s\n", info->deriver ? store->printStorePath(*info->deriver) : "unknown-deriver");
+        }
+        showInPager(buf.view());
         break;
+    }
 
     case qValidDerivers: {
         StorePathSet result;
@@ -446,11 +445,11 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
             }
         }
         auto sorted = aio.blockOn(store->topoSortPaths(result));
-        withPager([&](Pager & pager) {
-            for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
-                pager << fmt("%s\n", store->printStorePath(*i));
-            }
-        });
+        std::stringstream buf;
+        for (StorePaths::reverse_iterator i = sorted.rbegin(); i != sorted.rend(); ++i) {
+            buf << fmt("%s\n", store->printStorePath(*i));
+        }
+        showInPager(buf.view());
         break;
     }
 
@@ -533,11 +532,11 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
     }
 
     case qResolve: {
-        withPager([&](Pager & pager) {
-            for (auto & i : opArgs) {
-                pager << fmt("%s\n", store->printStorePath(store->followLinksToStorePath(i)));
-            }
-        });
+        std::stringstream buf;
+        for (auto & i : opArgs) {
+            buf << fmt("%s\n", store->printStorePath(store->followLinksToStorePath(i)));
+        }
+        showInPager(buf.view());
         break;
     }
 
@@ -558,15 +557,15 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
 
         auto & gcStore = require<GcStore>(*store);
         Roots roots = aio.blockOn(gcStore.findRoots(false));
-        withPager([&](Pager & pager) {
-            for (auto & [target, links] : roots) {
-                if (referrers.find(target) != referrers.end()) {
-                    for (auto & link : links) {
-                        pager << fmt("%1% -> %2%\n", link, gcStore.printStorePath(target));
-                    }
+        std::stringstream buf;
+        for (auto & [target, links] : roots) {
+            if (referrers.find(target) != referrers.end()) {
+                for (auto & link : links) {
+                    buf << fmt("%1% -> %2%\n", link, gcStore.printStorePath(target));
                 }
             }
-        });
+        }
+        showInPager(buf.view());
         break;
     }
 

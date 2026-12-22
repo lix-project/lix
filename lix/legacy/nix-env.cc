@@ -1420,25 +1420,25 @@ static void opListGenerations(Globals & globals, Strings opFlags, Strings opArgs
 
     auto [gens, curGen] = findGenerations(globals.profile);
 
-    withPager([&](Pager & pager) {
-        for (auto & i : gens) {
-            tm t;
-            if (!localtime_r(&i.creationTime, &t)) {
-                throw Error("cannot convert time");
-            }
-            pager << fmt(
-                "%|4|   %|4|-%|02|-%|02| %|02|:%|02|:%|02|   %||\n",
-                i.number,
-                t.tm_year + 1900,
-                t.tm_mon + 1,
-                t.tm_mday,
-                t.tm_hour,
-                t.tm_min,
-                t.tm_sec,
-                i.number == curGen ? "(current)" : ""
-            );
+    std::stringstream buf;
+    for (auto & i : gens) {
+        tm t;
+        if (!localtime_r(&i.creationTime, &t)) {
+            throw Error("cannot convert time");
         }
-    });
+        buf << fmt(
+            "%|4|   %|4|-%|02|-%|02| %|02|:%|02|:%|02|   %||\n",
+            i.number,
+            t.tm_year + 1900,
+            t.tm_mon + 1,
+            t.tm_mday,
+            t.tm_hour,
+            t.tm_min,
+            t.tm_sec,
+            i.number == curGen ? "(current)" : ""
+        );
+    }
+    showInPager(buf.view());
 }
 
 static void opDeleteGenerations(Globals & globals, Strings opFlags, Strings opArgs)
