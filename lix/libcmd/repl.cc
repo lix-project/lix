@@ -1000,28 +1000,26 @@ void NixRepl::initBuiltinCommands()
 
             bool foundLog = false;
 
-            withPager([&](Pager & pager) {
-                for (auto & sub : subs) {
-                    auto * logSubP = dynamic_cast<LogStore *>(&*sub);
-                    if (!logSubP) {
-                        printInfo("Skipped '%s' which does not support retrieving build logs", sub->getUri());
-                        continue;
-                    }
-                    auto & logSub = *logSubP;
-
-                    auto log = repl.state.aio.blockOn(logSub.getBuildLog(drvPath));
-                    if (log) {
-                        printInfo("got build log for '%s' from '%s'", drvPathRaw, logSub.getUri());
-                        pager << *log;
-                        foundLog = true;
-                        break;
-                    }
+            for (auto & sub : subs) {
+                auto * logSubP = dynamic_cast<LogStore *>(&*sub);
+                if (!logSubP) {
+                    printInfo("Skipped '%s' which does not support retrieving build logs", sub->getUri());
+                    continue;
                 }
+                auto & logSub = *logSubP;
 
-                if (!foundLog) {
-                    throw Error("build log of '%s' is not available", drvPathRaw);
+                auto log = repl.state.aio.blockOn(logSub.getBuildLog(drvPath));
+                if (log) {
+                    printInfo("got build log for '%s' from '%s'", drvPathRaw, logSub.getUri());
+                    showInPager(*log);
+                    foundLog = true;
+                    break;
                 }
-            });
+            }
+
+            if (!foundLog) {
+                throw Error("build log of '%s' is not available", drvPathRaw);
+            }
 
             return ProcessLineResult::PromptAgain;
         },

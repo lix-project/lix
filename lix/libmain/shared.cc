@@ -437,6 +437,11 @@ void withPager(kj::Function<void(Pager &)> fn)
     }
 }
 
+void showInPager(std::string_view data)
+{
+    withPager([&](Pager & pager) { pager << data; });
+}
+
 PrintFreed::~PrintFreed()
 {
     // When in dry-run mode, print the paths on stdout

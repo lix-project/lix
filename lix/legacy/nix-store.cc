@@ -514,7 +514,7 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
                 roots.insert(j);
             }
         }
-        withPager([&](Pager & pager) { pager << aio.blockOn(formatDotGraph(*store, std::move(roots))); });
+        showInPager(aio.blockOn(formatDotGraph(*store, std::move(roots))));
         break;
     }
 
@@ -528,7 +528,7 @@ opQuery(std::shared_ptr<Store> store, AsyncIoRoot & aio, Strings opFlags, String
                 roots.insert(j);
             }
         }
-        withPager([&](Pager & pager) { pager << aio.blockOn(formatGraphML(*store, std::move(roots))); });
+        showInPager(aio.blockOn(formatGraphML(*store, std::move(roots))));
         break;
     }
 

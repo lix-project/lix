@@ -94,11 +94,9 @@ struct CmdWhyDepends : SourceExprCommand, MixOperateOnOptions
            closure (i.e., that have a non-infinite distance to
            'dependency'). Print every edge on a path between `package`
            and `dependency`. */
-        withPager([&](Pager & pager) {
-            pager << aio().blockOn(
-                genGraphString(packagePath, dependencyPath, graphData, *store, all, precise)
-            );
-        });
+        showInPager(
+            aio().blockOn(genGraphString(packagePath, dependencyPath, graphData, *store, all, precise))
+        );
     }
 };
 

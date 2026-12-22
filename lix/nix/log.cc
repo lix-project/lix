@@ -57,7 +57,7 @@ struct CmdLog : InstallableCommand
             }
             logger->pause();
             printInfo("got build log for '%s' from '%s'", installable->what(), logSub.getUri());
-            withPager([&](Pager & pager) { pager << *log; });
+            showInPager(*log);
             return;
         }
 

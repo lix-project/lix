@@ -100,6 +100,8 @@ public:
  */
 void withPager(kj::Function<void(Pager &)> fn);
 
+void showInPager(std::string_view data);
+
 /* GC helpers. */
 
 std::string showBytes(uint64_t bytes);
