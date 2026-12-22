@@ -40,7 +40,7 @@ static std::string makeNode(std::string_view id, std::string_view label,
         dotQuote(id), dotQuote(label), dotQuote(colour));
 }
 
-kj::Promise<Result<std::string>> formatDotGraph(ref<Store> store, StorePathSet && roots)
+kj::Promise<Result<std::string>> formatDotGraph(Store & store, StorePathSet && roots)
 try {
     StorePathSet workList(std::move(roots));
     StorePathSet doneSet;
@@ -55,7 +55,7 @@ try {
 
         result << makeNode(std::string(path.to_string()), path.name(), "#ff0000");
 
-        for (auto & p : TRY_AWAIT(store->queryPathInfo(path))->references) {
+        for (auto & p : TRY_AWAIT(store.queryPathInfo(path))->references) {
             if (p != path) {
                 workList.insert(p);
                 result << makeEdge(std::string(p.to_string()), std::string(path.to_string()));

@@ -45,7 +45,7 @@ static std::string makeNode(const ValidPathInfo & info)
         (info.path.isDerivation() ? "derivation" : "output-path"));
 }
 
-kj::Promise<Result<std::string>> formatGraphML(ref<Store> store, StorePathSet && roots)
+kj::Promise<Result<std::string>> formatGraphML(Store & store, StorePathSet && roots)
 try {
     StorePathSet workList(std::move(roots));
     StorePathSet doneSet;
@@ -67,7 +67,7 @@ try {
         ret = doneSet.insert(path);
         if (ret.second == false) continue;
 
-        auto info = TRY_AWAIT(store->queryPathInfo(path));
+        auto info = TRY_AWAIT(store.queryPathInfo(path));
         result << makeNode(*info);
 
         for (auto & p : info->references) {

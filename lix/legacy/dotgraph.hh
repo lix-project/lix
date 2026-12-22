@@ -5,5 +5,5 @@
 
 namespace nix {
 
-kj::Promise<Result<std::string>> formatDotGraph(ref<Store> store, StorePathSet && roots);
+kj::Promise<Result<std::string>> formatDotGraph(Store & store, StorePathSet && roots);
 }
