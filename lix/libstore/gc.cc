@@ -470,8 +470,6 @@ class GCOperation {
     GCOperation(LocalStore const & store, Path stateDir) : store(store)
     {
         /* Start the server for receiving new roots. */
-        shutdownPipe.create();
-
         auto socketPath = stateDir + gcSocketPath;
         createDirs(dirOf(socketPath));
         fdServer = createUnixDomainSocket(socketPath, 0666);

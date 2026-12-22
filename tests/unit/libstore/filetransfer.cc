@@ -77,7 +77,6 @@ serveHTTP(std::vector<Reply> replies)
     }
 
     Pipe trigger;
-    trigger.create();
 
     sockaddr_in6 addr = {
         .sin6_family = AF_INET6,

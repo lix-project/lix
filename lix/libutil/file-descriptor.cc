@@ -238,8 +238,7 @@ int AutoCloseFD::release()
     return oldFD;
 }
 
-
-void Pipe::create()
+Pipe::Pipe()
 {
     int fds[2];
 #if HAVE_PIPE2

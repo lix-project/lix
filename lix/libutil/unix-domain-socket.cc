@@ -65,7 +65,6 @@ static void bindConnectProcHelper(
     auto * psaddr = reinterpret_cast<struct sockaddr *>(&addr);
 
     Pipe resultFd;
-    resultFd.create();
 
     if (path.size() + 1 >= sizeof(addr.sun_path)) {
         runHelper(

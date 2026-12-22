@@ -60,8 +60,6 @@ std::unique_ptr<SSH::Connection> SSH::startCommand(const std::string & command)
     auto conn = std::make_unique<Connection>();
     Pipe stderrPipe;
 
-    stderrPipe.create();
-
     std::optional<Finally<std::function<void()>>> resumeLoggerDefer;
     if (!fakeSSH) {
         logger->pause();

@@ -269,9 +269,6 @@ struct DecompressorPipes
 
     DecompressorPipes()
     {
-        compressed.create();
-        uncompressed.create();
-
         writeObserver.emplace(
             AIO().unixEventPort,
             compressed.writeSide.get(),

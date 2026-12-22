@@ -137,7 +137,6 @@ void MonitorFdHup::runThread(int watchFd, int terminateFd)
 
 MonitorFdHup::MonitorFdHup(int fd, std::function<void()> callback) : callback(callback)
 {
-    terminatePipe.create();
     int terminateFd = terminatePipe.readSide.get();
     thread = std::thread([this, fd, terminateFd]() {
         setCurrentThreadName("MonitorFdHup");

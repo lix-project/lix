@@ -377,7 +377,6 @@ static std::pair<RunningHelper, AutoCloseFD> startPager()
     }
 
     Pipe toPager;
-    toPager.create();
 
     auto helper = runHelper(
         "run-pager",

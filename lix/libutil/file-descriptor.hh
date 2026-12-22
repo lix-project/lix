@@ -80,7 +80,7 @@ class Pipe
 {
 public:
     AutoCloseFD readSide, writeSide;
-    void create();
+    Pipe();
 };
 
 struct SocketPair

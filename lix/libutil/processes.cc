@@ -290,8 +290,10 @@ RunningProgram runProgram2(const RunOptions & options)
     checkInterrupt();
 
     /* Create a pipe. */
-    Pipe out;
-    if (options.captureStdout) out.create();
+    std::optional<Pipe> out;
+    if (options.captureStdout) {
+        out.emplace();
+    }
 
     printChatty(
         "running command%s%s: %s %s%s",
@@ -303,7 +305,6 @@ RunningProgram runProgram2(const RunOptions & options)
     );
 
     Pipe info;
-    info.create();
 
     /* Fork. */
     Pid pid{fork()};
@@ -317,9 +318,7 @@ RunningProgram runProgram2(const RunOptions & options)
             throw ExecError(result, "failed to run %s: %s", options.program, status);
         } else {
             return RunningProgram{
-                options.program,
-                std::move(pid),
-                options.captureStdout ? std::move(out.readSide) : AutoCloseFD{}
+                options.program, std::move(pid), out ? std::move(out->readSide) : AutoCloseFD{}
             };
         }
     } else {
@@ -343,7 +342,7 @@ RunningProgram runProgram2(const RunOptions & options)
             if (options.environment) {
                 replaceEnv(*options.environment);
             }
-            if (options.captureStdout && dup2(out.writeSide.get(), STDOUT_FILENO) == -1) {
+            if (out && dup2(out->writeSide.get(), STDOUT_FILENO) == -1) {
                 throw SysError("dupping stdout");
             }
             for (auto redirection : options.redirections) {
@@ -387,7 +386,6 @@ RunningProgram runProgram2(const RunOptions & options)
 RunningHelper runHelper(const char * name, RunOptions options)
 {
     Pipe errPipe;
-    errPipe.create();
 
     options.program = fmt("%s/%s", LIX_LIBEXEC_DIR, name);
     options.args.push_front(std::to_string(errPipe.writeSide.get()));

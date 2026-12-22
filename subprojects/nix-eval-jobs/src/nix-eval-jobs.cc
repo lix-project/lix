@@ -89,8 +89,6 @@ class Collector {
         }();
 
         Pipe toPipe, fromPipe;
-        toPipe.create();
-        fromPipe.create();
 
         RunOptions options{
             .program = self,

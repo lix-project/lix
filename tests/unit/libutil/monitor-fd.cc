@@ -35,7 +35,6 @@ TEST(MonitorFdHup, works)
 TEST(MonitorFdHup, works_with_pipes)
 {
     Pipe pipes{};
-    pipes.create();
     std::promise<void> called;
 
     MonitorFdHup monitor(pipes.readSide.get(), [&called]() { called.set_value(); });

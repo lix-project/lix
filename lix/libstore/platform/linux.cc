@@ -1103,7 +1103,6 @@ static std::vector<struct sock_filter> compileSyscallFilter()
     DENY_SYSCALL(ctx, fsetxattr, ENOTSUP);
 
     Pipe filterPipe;
-    filterPipe.create();
     auto filterBytes_ = std::async([&]() {
         return drainFD(filterPipe.readSide.get());
     });

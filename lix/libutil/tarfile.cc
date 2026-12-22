@@ -143,7 +143,6 @@ static void extract_archive(TarArchive & archive, const Path & destDir)
 kj::Promise<Result<void>> unpackTarfile(std::string name, AsyncInputStream & source, const Path & destDir)
 try {
     Pipe pipe;
-    pipe.create();
 
     std::atomic_bool finished{false};
 
